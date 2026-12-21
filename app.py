@@ -1,0 +1,94 @@
+"""Demo Streamlit: nhập thông tin hội viên -> dự đoán % mỡ cơ thể và mức kinh nghiệm tập luyện.
+
+Chạy: streamlit run app.py
+"""
+
+import os
+
+import pandas as pd
+import streamlit as st
+
+from src import config
+from src.predictor import LEVEL_DESCRIPTIONS, MemberPredictor
+
+st.set_page_config(page_title="Ước tính % mỡ & mức tập", page_icon="🏋️", layout="centered")
+
+
+@st.cache_resource
+def load_predictor(models_dir: str | None) -> MemberPredictor:
+    return MemberPredictor(models_dir)
+
+
+st.title("🏋️ Ước tính % mỡ cơ thể và xếp mức tập")
+st.caption("Đồ án môn Nhập môn Khoa học dữ liệu (IT4142)")
+st.warning(
+    "**Lưu ý:** mô hình được huấn luyện trên dữ liệu tổng hợp (nhiều khả năng là bản tăng cường ×10 của "
+    "bộ Kaggle *Gym Members Exercise*), trong đó mức kinh nghiệm gần như được sinh theo luật. "
+    "Đây là sản phẩm demo cho môn học, **không phải tư vấn y tế hay đánh giá sức khỏe thực tế**."
+)
+
+try:
+    predictor = load_predictor(os.environ.get("GYM_MODELS_DIR"))
+except FileNotFoundError:
+    st.error("Chưa có mô hình đã huấn luyện trong thư mục `models/`. "
+             "Hãy chạy lệnh sau ở thư mục gốc dự án rồi tải lại trang:")
+    st.code("python -m src.train", language="bash")
+    st.stop()
+
+R = config.INPUT_RANGES
+st.info("Các ô nhập được giới hạn trong miền giá trị của dữ liệu huấn luyện, "
+        "vì mô hình không đáng tin khi ngoại suy ra ngoài miền này.")
+
+with st.form("member"):
+    st.subheader("Thông tin hội viên")
+    c1, c2 = st.columns(2)
+    with c1:
+        age = st.number_input("Tuổi", *R["age"], value=30, step=1)
+        gender_vi = st.selectbox("Giới tính", ["Nam", "Nữ"])
+        weight = st.number_input("Cân nặng (kg)", *R["weight_kg"], value=70.0, step=0.5)
+        height = st.number_input("Chiều cao (m)", *R["height_m"], value=1.70, step=0.01)
+        workout_type = st.selectbox("Loại hình tập chính", config.WORKOUT_TYPES)
+        water = st.number_input("Lượng nước uống mỗi ngày (lít)", *R["water_intake_l"], value=2.5, step=0.1)
+    with c2:
+        frequency = st.slider("Tần suất tập (buổi/tuần)", *R["workout_frequency"], value=3)
+        duration = st.slider("Thời lượng mỗi buổi (giờ)", *R["session_duration_h"], value=1.25, step=0.05)
+        avg_bpm = st.slider("Nhịp tim trung bình khi tập (bpm)", *R["avg_bpm"], value=145)
+        max_bpm = st.slider("Nhịp tim tối đa khi tập (bpm)", *R["max_bpm"], value=180)
+        resting_bpm = st.slider("Nhịp tim lúc nghỉ (bpm)", *R["resting_bpm"], value=62)
+    st.form_submit_button("Dự đoán", type="primary")
+
+member = {
+    "age": age, "gender": "Male" if gender_vi == "Nam" else "Female",
+    "weight_kg": weight, "height_m": height, "max_bpm": max_bpm, "avg_bpm": avg_bpm,
+    "resting_bpm": resting_bpm, "session_duration_h": duration, "water_intake_l": water,
+    "workout_frequency": frequency, "workout_type": workout_type,
+}
+pred = predictor.predict(member)
+
+st.subheader("Kết quả dự đoán")
+m1, m2, m3 = st.columns(3)
+m1.metric("% mỡ cơ thể", f"{pred.fat_percentage:.1f} %", help="Sai số tuyệt đối trung bình trên tập test")
+m1.caption(f"± {pred.fat_mae:.1f} điểm % (MAE tập test)")
+m2.metric("Mức kinh nghiệm", f"Mức {pred.experience_level}")
+m2.caption(f"Xác suất {pred.probabilities[pred.experience_level]:.0%}")
+m3.metric("BMI (tự tính)", f"{pred.bmi:.1f}")
+
+if pred.fat_out_of_range:
+    lo, hi = config.FAT_RANGE
+    st.caption(f"⚠️ Giá trị dự đoán nằm ngoài miền {lo:.0f}–{hi:.0f} % của dữ liệu huấn luyện; "
+               "hãy xem nó như một ước lượng thô.")
+
+st.markdown(f"**Mức {pred.experience_level}:** {LEVEL_DESCRIPTIONS[pred.experience_level]}")
+proba = pd.DataFrame({"Mức": [f"Mức {k}" for k in pred.probabilities],
+                      "Xác suất": list(pred.probabilities.values())}).set_index("Mức")
+st.bar_chart(proba, horizontal=True)
+
+with st.expander("Về mô hình"):
+    names = predictor.model_names
+    st.markdown(
+        f"- Mô hình % mỡ: **{names['fat']}** (chọn theo MAE 5-fold CV).\n"
+        f"- Mô hình mức kinh nghiệm: **{names['exp']}** (chọn theo macro-F1 5-fold CV).\n"
+        "- Cả hai dùng cùng một bộ đầu vào; lượng calo không được hỏi vì hội viên không biết trước "
+        "và nó gần như được suy ra từ thời lượng × nhịp tim.\n"
+        "- Mã nguồn và báo cáo đầy đủ: xem `README.md` và `report.md`."
+    )

@@ -1,0 +1,118 @@
+{
+  "calories": {
+    "r2_linear_duration_x_avg_bpm": 0.9392829368285284,
+    "r2_rf_duration_avg_bpm_age_gender": 0.9874757313698357
+  },
+  "workout_type": {
+    "rf_accuracy": 0.26811257889983536,
+    "majority_accuracy": 0.26014904081905577,
+    "group_means": {
+      "Cardio": {
+        "fat_percentage": 25.39,
+        "calories_burned": 889.14,
+        "avg_bpm": 143.71
+      },
+      "HIIT": {
+        "fat_percentage": 24.59,
+        "calories_burned": 917.14,
+        "avg_bpm": 143.9
+      },
+      "Strength": {
+        "fat_percentage": 25.48,
+        "calories_burned": 895.54,
+        "avg_bpm": 143.32
+      },
+      "Yoga": {
+        "fat_percentage": 24.35,
+        "calories_burned": 924.34,
+        "avg_bpm": 143.51
+      }
+    }
+  },
+  "ablation_random_forest": {
+    "fat": {
+      "main_features": {
+        "mae": 2.3192480159673616,
+        "r2": 0.8086393544953822
+      },
+      "plus_calories": {
+        "mae": 2.3209519583174423,
+        "r2": 0.8083511219456394
+      },
+      "plus_experience_level": {
+        "mae": 2.3144153717022222,
+        "r2": 0.8094222164563586
+      },
+      "plus_calories_and_experience": {
+        "mae": 2.3164579629189346,
+        "r2": 0.8090885977913851
+      },
+      "body_only": {
+        "mae": 3.5544895377441406,
+        "r2": 0.4857954157756749
+      }
+    },
+    "exp": {
+      "main_features": {
+        "accuracy": 0.9121278313545428,
+        "f1_macro": 0.9254546250466932
+      },
+      "plus_calories": {
+        "accuracy": 0.9107147751344371,
+        "f1_macro": 0.9241670152008371
+      },
+      "plus_fat_percentage": {
+        "accuracy": 0.9112276756599684,
+        "f1_macro": 0.924609256732977
+      }
+    }
+  },
+  "experience_rules": {
+    "crosstab_level_x_frequency": {
+      "1": {
+        "2": 1548,
+        "3": 1387,
+        "4": 0,
+        "5": 0
+      },
+      "2": {
+        "2": 0,
+        "3": 1522,
+        "4": 1780,
+        "5": 0
+      },
+      "3": {
+        "2": 0,
+        "3": 0,
+        "4": 732,
+        "5": 815
+      }
+    },
+    "ranges_by_level": {
+      "1": {
+        "freq_min": 2,
+        "freq_max": 3,
+        "duration_min": 0.5,
+        "duration_max": 1.5,
+        "fat_min": 20.0,
+        "fat_max": 35.0
+      },
+      "2": {
+        "freq_min": 3,
+        "freq_max": 4,
+        "duration_min": 1.0,
+        "duration_max": 1.5,
+        "fat_min": 20.0,
+        "fat_max": 34.9
+      },
+      "3": {
+        "freq_min": 4,
+        "freq_max": 5,
+        "duration_min": 1.51,
+        "duration_max": 2.0,
+        "fat_min": 10.0,
+        "fat_max": 20.0
+      }
+    }
+  }
+}

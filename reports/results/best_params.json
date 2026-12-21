@@ -1,0 +1,65 @@
+{
+  "fat": {
+    "RandomForest": {
+      "n_estimators": 100,
+      "min_samples_leaf": 4,
+      "max_features": 1.0,
+      "max_depth": 8
+    },
+    "XGBoost": {
+      "subsample": 1.0,
+      "n_estimators": 200,
+      "min_child_weight": 5,
+      "max_depth": 3,
+      "learning_rate": 0.1,
+      "colsample_bytree": 1.0
+    },
+    "MLP": {
+      "learning_rate_init": 0.003,
+      "hidden_layer_sizes": [
+        64,
+        32
+      ],
+      "alpha": 0.001
+    },
+    "KNN": {
+      "n_neighbors": 21,
+      "weights": "distance"
+    },
+    "LinearRegression": {},
+    "Ridge": {
+      "alpha": 0.01
+    }
+  },
+  "exp": {
+    "XGBoost": {
+      "estimator__subsample": 0.85,
+      "estimator__n_estimators": 600,
+      "estimator__min_child_weight": 3,
+      "estimator__max_depth": 4,
+      "estimator__learning_rate": 0.03,
+      "estimator__colsample_bytree": 0.7
+    },
+    "RandomForest": {
+      "n_estimators": 100,
+      "min_samples_leaf": 2,
+      "max_features": "sqrt",
+      "max_depth": null
+    },
+    "MLP": {
+      "learning_rate_init": 0.003,
+      "hidden_layer_sizes": [
+        64,
+        32
+      ],
+      "alpha": 0.01
+    },
+    "LogisticRegression": {
+      "alpha": 0.1
+    },
+    "KNN": {
+      "n_neighbors": 31,
+      "weights": "uniform"
+    }
+  }
+}

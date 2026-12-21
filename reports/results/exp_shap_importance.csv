@@ -1,0 +1,17 @@
+feature,mean_abs_shap
+session_duration_h,1.8382584
+workout_frequency,1.2876285
+water_intake_l,0.22896932
+weight_kg,0.15015274
+avg_bpm,0.071782626
+height_m,0.06492314
+max_bpm,0.060638268
+age,0.058084577
+gender_Female,0.053502705
+bmi,0.05308043
+resting_bpm,0.045683015
+workout_type_Cardio,0.024300754
+gender_Male,0.019022442
+workout_type_HIIT,0.0110841915
+workout_type_Yoga,0.00384367
+workout_type_Strength,0.0036991972

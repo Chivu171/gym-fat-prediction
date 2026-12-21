@@ -4,6 +4,7 @@ Chạy: streamlit run app.py
 """
 
 import os
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -15,8 +16,14 @@ st.set_page_config(page_title="Ước tính % mỡ & mức tập", page_icon="�
 
 
 @st.cache_resource
-def load_predictor(models_dir: str | None) -> MemberPredictor:
+def load_predictor(models_dir: str | None, stamp: tuple) -> MemberPredictor:
+    # `stamp` (thời điểm sửa các file mô hình) làm khóa cache: chạy lại train/extend thì app tự nạp lại
     return MemberPredictor(models_dir)
+
+
+def models_stamp(models_dir: str | None) -> tuple:
+    d = Path(models_dir or config.MODELS_DIR)
+    return tuple((p.name, p.stat().st_mtime) for p in sorted(d.glob("*.joblib")))
 
 
 st.title("🏋️ Ước tính % mỡ cơ thể và xếp mức tập")
@@ -28,7 +35,8 @@ st.warning(
 )
 
 try:
-    predictor = load_predictor(os.environ.get("GYM_MODELS_DIR"))
+    models_dir = os.environ.get("GYM_MODELS_DIR")
+    predictor = load_predictor(models_dir, models_stamp(models_dir))
 except FileNotFoundError:
     st.error("Chưa có mô hình đã huấn luyện trong thư mục `models/`. "
              "Hãy chạy lệnh sau ở thư mục gốc dự án rồi tải lại trang:")
@@ -67,8 +75,13 @@ pred = predictor.predict(member)
 
 st.subheader("Kết quả dự đoán")
 m1, m2, m3 = st.columns(3)
-m1.metric("% mỡ cơ thể", f"{pred.fat_percentage:.1f} %", help="Sai số tuyệt đối trung bình trên tập test")
-m1.caption(f"± {pred.fat_mae:.1f} điểm % (MAE tập test)")
+if pred.fat_lo is not None:
+    m1.metric("% mỡ cơ thể", f"{pred.fat_percentage:.1f} %",
+              help="Khoảng dự đoán 90 % (conformal): khoảng chứa % mỡ thật của khoảng 90 % hội viên tương tự")
+    m1.caption(f"Khoảng dự đoán 90 %: {pred.fat_lo:.1f}–{pred.fat_hi:.1f} %")
+else:
+    m1.metric("% mỡ cơ thể", f"{pred.fat_percentage:.1f} %", help="Sai số tuyệt đối trung bình trên tập test")
+    m1.caption(f"± {pred.fat_mae:.1f} điểm % (MAE tập test)")
 m2.metric("Mức kinh nghiệm", f"Mức {pred.experience_level}")
 m2.caption(f"Xác suất {pred.probabilities[pred.experience_level]:.0%}")
 m3.metric("BMI (tự tính)", f"{pred.bmi:.1f}")
@@ -83,12 +96,21 @@ proba = pd.DataFrame({"Mức": [f"Mức {k}" for k in pred.probabilities],
                       "Xác suất": list(pred.probabilities.values())}).set_index("Mức")
 st.bar_chart(proba, horizontal=True)
 
+if pred.fat_lo is None:
+    st.info("Chưa có các phân tích mở rộng (khoảng dự đoán, …). Chạy `python -m src.extend` rồi tải lại trang.")
+
 with st.expander("Về mô hình"):
     names = predictor.model_names
-    st.markdown(
-        f"- Mô hình % mỡ: **{names['fat']}** (chọn theo MAE 5-fold CV).\n"
-        f"- Mô hình mức kinh nghiệm: **{names['exp']}** (chọn theo macro-F1 5-fold CV).\n"
-        "- Cả hai dùng cùng một bộ đầu vào; lượng calo không được hỏi vì hội viên không biết trước "
-        "và nó gần như được suy ra từ thời lượng × nhịp tim.\n"
-        "- Mã nguồn và báo cáo đầy đủ: xem `README.md` và `report.md`."
-    )
+    notes = [
+        f"Mô hình % mỡ: **{names['fat']}** (chọn theo MAE 5-fold CV), MAE tập test {pred.fat_mae:.2f} điểm %.",
+        f"Mô hình mức kinh nghiệm: **{names['exp']}** (chọn theo macro-F1 5-fold CV).",
+        "Cả hai dùng cùng một bộ đầu vào; lượng calo không được hỏi vì hội viên không biết trước "
+        "và nó gần như được suy ra từ thời lượng × nhịp tim.",
+    ]
+    if predictor.interval_method:
+        method = "CQR (GradientBoosting quantile)" if predictor.interval_method == "cqr" else "split conformal"
+        notes.append(f"Khoảng dự đoán 90 %: **{method}**, hiệu chỉnh trên một phần tập train; độ phủ thực nghiệm "
+                     "trên tập test xem `report.md` mục 4.5. Đây là khoảng dự đoán cho một hội viên, "
+                     "không phải khoảng tin cậy của giá trị trung bình.")
+    notes.append("Mã nguồn và báo cáo đầy đủ: xem `README.md` và `report.md`.")
+    st.markdown("\n".join(f"- {n}" for n in notes))

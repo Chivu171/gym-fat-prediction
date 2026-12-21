@@ -266,3 +266,55 @@ class Visualizer:
         ax.legend(loc="lower right")
         fig.tight_layout()
         return fig
+
+    # ------------------------------------------------------------------ Mở rộng: khoảng dự đoán
+    def interval_coverage(self, by_level: pd.DataFrame, overall: dict, alpha: float):
+        """Độ phủ và độ rộng theo mức kinh nghiệm cho hai phương pháp, kèm đường mục tiêu 1 − α."""
+        names = {"split": "Split conformal", "cqr": "CQR"}
+        colors = {"split": "#4C72B0", "cqr": "#DD8452"}
+        fig, axes = plt.subplots(1, 2, figsize=(12, 4.2))
+        levels = sorted(by_level["value"].unique())
+        x = np.arange(len(levels) + 1)
+        for j, method in enumerate(("split", "cqr")):
+            t = by_level[by_level["method"] == method].set_index("value").loc[levels]
+            cov = list(t["coverage"]) + [overall[f"{method}_app"]["coverage"]]
+            wid = list(t["mean_width"]) + [overall[f"{method}_app"]["mean_width"]]
+            off = -0.2 if j == 0 else 0.2
+            axes[0].bar(x + off, cov, 0.4, color=colors[method], label=names[method])
+            axes[1].bar(x + off, wid, 0.4, color=colors[method], label=names[method])
+            for i, (c, w) in enumerate(zip(cov, wid)):
+                axes[0].text(i + off, c, f"{c:.2f}", ha="center", va="bottom", fontsize=8)
+                axes[1].text(i + off, w, f"{w:.1f}", ha="center", va="bottom", fontsize=8)
+        ticks = [f"Mức {v}" for v in levels] + ["Tổng thể"]
+        axes[0].axhline(1 - alpha, color="red", ls="--", lw=1, label=f"Mục tiêu {1 - alpha:.0%}")
+        axes[0].set_ylim(0.6, 1.05)
+        axes[0].set_ylabel("Độ phủ thực nghiệm (tập test)")
+        axes[0].set_title("Độ phủ theo mức kinh nghiệm")
+        axes[1].set_ylabel("Độ rộng trung bình (điểm %)")
+        axes[1].set_title("Độ rộng khoảng theo mức kinh nghiệm")
+        for ax in axes:
+            ax.set_xticks(x, ticks)
+            ax.legend(loc="lower right", fontsize=8)
+        fig.suptitle(f"Khoảng dự đoán {1 - alpha:.0%} cho % mỡ: split conformal vs CQR", y=1.02)
+        fig.tight_layout()
+        return fig
+
+    def interval_examples(self, y_true, point, lo, hi, method_label: str):
+        """Một mẫu hội viên tập test, xếp theo dự đoán: khoảng, dự đoán điểm và giá trị thật."""
+        order = np.argsort(point)
+        y_true, point, lo, hi = (np.asarray(a)[order] for a in (y_true, point, lo, hi))
+        covered = (y_true >= lo) & (y_true <= hi)
+        x = np.arange(len(point))
+        fig, ax = plt.subplots(figsize=(12, 4.5))
+        ax.vlines(x, lo, hi, color="#4C72B0", alpha=0.5, lw=4, label="Khoảng dự đoán 90 %")
+        ax.scatter(x, point, color="#4C72B0", s=12, zorder=3, label="Dự đoán điểm")
+        ax.scatter(x[covered], y_true[covered], color="#55A868", marker="x", s=25, zorder=4,
+                   label="Thực tế (nằm trong khoảng)")
+        ax.scatter(x[~covered], y_true[~covered], color="#C44E52", marker="x", s=40, zorder=4,
+                   label="Thực tế (ngoài khoảng)")
+        ax.set_xlabel("Hội viên tập test (xếp theo % mỡ dự đoán)")
+        ax.set_ylabel("% mỡ cơ thể")
+        ax.set_title(f"Ví dụ khoảng dự đoán — {method_label}")
+        ax.legend(fontsize=8, loc="upper left")
+        fig.tight_layout()
+        return fig

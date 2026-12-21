@@ -63,8 +63,9 @@ BƯỚC 4b. CHẠY CÁC PHÂN TÍCH MỞ RỘNG
 - Cần các mô hình của Bước 4. Lệnh này không huấn luyện lại mô hình chính.
 - Các bước (chạy riêng bằng --only):
       python -m src.extend --only audit     kiểm toán rò rỉ do dữ liệu tăng cường (~30 giây)
-- Kết quả ghi vào reports/results/ (audit_*.csv/json, extend_summary.json)
-  và reports/figures/ (audit_*.png).
+      python -m src.extend --only intervals khoảng dự đoán 90 % cho % mỡ (~6 giây)
+- Kết quả ghi vào reports/results/ (audit_*, fat_intervals*, extend_summary.json),
+  reports/figures/ (audit_*.png, fat_intervals_*.png) và models/fat_interval.joblib (dùng trong app).
 - Nếu đã chạy "src.train --sample N --out-dir DIR" thì dùng cùng "--sample N --out-dir DIR".
 
 
@@ -86,7 +87,8 @@ Cách dùng:
   1. Nhập thông tin hội viên: tuổi, giới tính, cân nặng, chiều cao, loại hình tập, lượng nước,
      tần suất tập, thời lượng buổi tập và nhịp tim.
   2. Bấm "Dự đoán".
-  3. Xem kết quả: % mỡ cơ thể (± sai số MAE), mức kinh nghiệm 1–3 kèm xác suất từng mức, và BMI
+  3. Xem kết quả: % mỡ cơ thể kèm khoảng dự đoán 90 % (nếu đã chạy Bước 4b; nếu chưa thì
+     hiển thị ± sai số MAE), mức kinh nghiệm 1–3 kèm xác suất từng mức, và BMI
      được tính tự động.
 Muốn dừng ứng dụng thì nhấn Ctrl + C trong terminal.
 
@@ -94,13 +96,14 @@ Muốn dừng ứng dụng thì nhấn Ctrl + C trong terminal.
 BƯỚC 7. CHẠY KIỂM THỬ
 --------------------
       pytest -q
-Kết quả mong đợi: "25 passed" (mất khoảng 25 giây). Bộ kiểm thử gồm:
+Kết quả mong đợi: "31 passed" (mất khoảng 25 giây). Bộ kiểm thử gồm:
   - kiểm tra dữ liệu;
   - kiểm tra tiền xử lý;
   - một lần huấn luyện nhanh đầu-cuối trên 1500 dòng, ghi vào thư mục tạm;
   - kiểm tra MemberPredictor;
   - kiểm tra giao diện Streamlit bằng AppTest;
-  - kiểm toán rò rỉ (nhóm "anh em", đối chứng dương, đầu ra của src.extend --fast).
+  - kiểm toán rò rỉ (nhóm "anh em", đối chứng dương, đầu ra của src.extend --fast);
+  - khoảng dự đoán (lượng tử conformal, độ phủ, hiển thị trong app).
 
 
 BƯỚC 8. XỬ LÝ SỰ CỐ
@@ -123,7 +126,8 @@ CẤU TRÚC THƯ MỤC (tóm tắt)
 -------------------------
   app.py              ứng dụng Streamlit
   src/                mã nguồn: DataLoader, Preprocessor, ModelTrainer, Evaluator, Visualizer,
-                      MemberPredictor, LeakageAuditor, train.py, extend.py
+                      MemberPredictor, LeakageAuditor, FatIntervalModel,
+                      train.py, extend.py
   data/               bộ dữ liệu CSV
   notebooks/          notebook EDA
   reports/figures/    hình vẽ

@@ -25,6 +25,8 @@ class Prediction:
     experience_level: int
     probabilities: dict[int, float]
     bmi: float
+    fat_lo: float | None = None   # khoảng dự đoán 90 % (None nếu chưa chạy `python -m src.extend`)
+    fat_hi: float | None = None
 
 
 class MemberPredictor:
@@ -42,6 +44,9 @@ class MemberPredictor:
                 "Run `python -m src.train` first.")
         self.fat_bundle = ModelTrainer.load(self.fat_path)
         self.exp_bundle = ModelTrainer.load(self.exp_path)
+        # Mô hình phụ do `python -m src.extend` tạo ra; không bắt buộc
+        interval_path = self.models_dir / "fat_interval.joblib"
+        self.interval_bundle = ModelTrainer.load(interval_path) if interval_path.exists() else None
 
     @staticmethod
     def clamp(member: dict) -> tuple[dict, list[str]]:
@@ -65,6 +70,10 @@ class MemberPredictor:
         exp_pipe = self.exp_bundle["pipeline"]
         level = int(exp_pipe.predict(row)[0])
         proba = exp_pipe.predict_proba(row)[0]
+        fat_lo = fat_hi = None
+        if self.interval_bundle is not None:
+            lo_arr, hi_arr = self.interval_bundle["model"].predict_interval(row, [fat])
+            fat_lo, fat_hi = float(lo_arr[0]), float(hi_arr[0])
         lo, hi = config.FAT_RANGE
         return Prediction(
             fat_percentage=fat,
@@ -73,7 +82,14 @@ class MemberPredictor:
             experience_level=level,
             probabilities={int(c): float(p) for c, p in zip(exp_pipe.classes_, proba)},
             bmi=float(row["bmi"].iloc[0]),
+            fat_lo=fat_lo,
+            fat_hi=fat_hi,
         )
+
+    @property
+    def interval_method(self) -> str | None:
+        """Tên phương pháp khoảng dự đoán đang dùng ('split' hoặc 'cqr'), hoặc None."""
+        return None if self.interval_bundle is None else self.interval_bundle["app_method"]
 
     @property
     def model_names(self) -> dict[str, str]:

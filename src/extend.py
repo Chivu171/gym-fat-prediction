@@ -1,8 +1,9 @@
-"""Script mở rộng: python -m src.extend [--fast] [--sample N] [--out-dir DIR] [--only audit]
+"""Script mở rộng: python -m src.extend [--fast] [--sample N] [--out-dir DIR] [--only audit intervals]
 
 Cần các mô hình đã chọn do `python -m src.train` tạo ra (models/fat_best.joblib, models/exp_best.joblib).
 Các bước:
 - audit: kiểm toán rò rỉ do dữ liệu tăng cường (KFold vs GroupKFold theo nhóm láng giềng, đối chứng dương).
+- intervals: khoảng dự đoán 90 % cho % mỡ (split conformal và CQR), lưu models/fat_interval.joblib cho app.
 Kết quả ghi vào reports/results, hình vào reports/figures; thời gian chạy từng bước vào extend_summary.json.
 """
 
@@ -15,17 +16,19 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from . import config  # noqa: E402
 from .audit import LeakageAuditor  # noqa: E402
 from .data_loader import DataLoader  # noqa: E402
+from .intervals import METHOD_LABELS, FatIntervalModel  # noqa: E402
 from .model_trainer import ModelTrainer  # noqa: E402
 from .preprocessor import Preprocessor  # noqa: E402
 from .train import _dump_json  # noqa: E402
 from .visualizer import Visualizer  # noqa: E402
 
-STEPS = ("audit",)
+STEPS = ("audit", "intervals")
 
 
 def _load_bundles(models_dir: Path) -> dict:
@@ -101,7 +104,59 @@ def step_audit(ctx: dict, log=print) -> dict:
     return {"conclusion": summary["conclusion"]}
 
 
-STEP_FUNCS = {"audit": step_audit}
+def step_intervals(ctx: dict, log=print) -> dict:
+    """Mục 2: fit + calibration trên tập train, đánh giá độ phủ một lần trên tập test."""
+    train_df, test_df, bundles = ctx["train_df"], ctx["test_df"], ctx["bundles"]
+    prep = Preprocessor()
+    X_train, y_train = prep.get_xy(train_df, "fat")
+    X_test, y_test = prep.get_xy(test_df, "fat")
+    main = bundles["fat"]["pipeline"]
+    model = FatIntervalModel(fast=ctx["fast"]).fit(X_train, y_train, main)
+    log(f"[intervals] q_split={model.q_split_:.3f} q_cqr={model.q_cqr_:.3f} "
+        f"hetero_ratio={model.hetero_ratio_:.2f} -> app uses {model.app_method_}")
+    ModelTrainer.save({"model": model, "alpha": model.alpha, "app_method": model.app_method_},
+                      ctx["dirs"]["models"] / "fat_interval.joblib")
+
+    point = main.predict(X_test)
+    groups = {"experience_level": test_df["experience_level"], "gender": test_df["gender"]}
+    overall, by_group = model.evaluate(X_test, y_test, point, groups)
+    by_group.to_csv(ctx["dirs"]["results"] / "fat_intervals_by_group.csv", index=False)
+    for key, v in overall.items():
+        log(f"[intervals] {key}: coverage={v['coverage']:.3f} width={v['mean_width']:.2f}")
+    summary = {
+        "alpha": model.alpha,
+        "target_coverage": 1 - model.alpha,
+        "n_train_proper": model.n_fit_, "n_calibration": model.n_cal_, "n_test": len(X_test),
+        "q_split": model.q_split_, "q_cqr": model.q_cqr_,
+        "quantile_crossings_test": model.n_crossings(X_test),
+        "selection_rule": (f"CQR nếu tỉ lệ std phần dư (calibration) giữa nhóm thời lượng > 1,5 giờ và phần còn "
+                           f"lại ≥ {model.hetero_threshold}, ngược lại split conformal; chỉ dùng dữ liệu train"),
+        "residual_std_calibration": model.residual_std_,
+        "hetero_ratio": model.hetero_ratio_,
+        "app_method": model.app_method_,
+        "methods": METHOD_LABELS,
+        "test": overall,
+        "variants": {"raw": "khoảng có bảo đảm lý thuyết (split: quanh RF fit trên train-proper)",
+                     "app": "khoảng hiển thị trong app: quanh dự đoán của mô hình chính, nới để chứa điểm dự đoán"},
+    }
+    _dump_json(summary, ctx["dirs"]["results"] / "fat_intervals.json")
+
+    viz = ctx["viz"]
+    fig = viz.interval_coverage(by_group[by_group["group"] == "experience_level"], overall, model.alpha)
+    viz.save(fig, "fat_intervals_coverage")
+    plt.close(fig)
+    lo, hi = model.predict_interval(X_test, point)
+    rng = np.random.default_rng(config.RANDOM_STATE)
+    idx = rng.choice(len(X_test), min(60, len(X_test)), replace=False)
+    fig = viz.interval_examples(np.asarray(y_test)[idx], point[idx], lo[idx], hi[idx],
+                                METHOD_LABELS[model.app_method_])
+    viz.save(fig, "fat_intervals_examples")
+    plt.close(fig)
+    app = overall[f"{model.app_method_}_app"]
+    return {"app_method": model.app_method_, "test_coverage": app["coverage"], "mean_width": app["mean_width"]}
+
+
+STEP_FUNCS = {"audit": step_audit, "intervals": step_intervals}
 
 
 def run(fast: bool = False, sample: int | None = None, out_dir: str | Path | None = None,

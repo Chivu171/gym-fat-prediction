@@ -202,7 +202,7 @@ Vì đề bài liệt kê các mô hình hồi quy, nên với bài toán phân 
 - Chia **80/20 phân tầng theo `Experience_Level`** (seed 42). Hai bài toán dùng **chung** một phép chia, nên tập test là cùng một nhóm hội viên. Kích thước: train 7784 dòng, test 1946 dòng.
 - **5-fold CV trên tập train** để tinh chỉnh: `KFold` cho hồi quy, `StratifiedKFold` cho phân loại. Báo cáo mean ± std của cấu hình tốt nhất.
 - **Tiêu chí chọn mô hình:**
-  - Hồi quy: **MAE CV nhỏ nhất**. Đơn vị là điểm %, dễ hiểu, và app hiển thị dưới dạng "± MAE".
+  - Hồi quy: **MAE CV nhỏ nhất**. Đơn vị là điểm %, dễ hiểu. Độ bất định của từng dự đoán được báo bằng khoảng dự đoán 90 % (mục 4.5).
   - Phân loại: **macro-F1 CV lớn nhất**, vì các lớp mất cân bằng.
 - **Tập test chỉ dùng một lần**, sau khi đã chọn mô hình. Điểm test của các mô hình còn lại chỉ để tham khảo.
 - **Chỉ số:**
@@ -326,6 +326,44 @@ KMeans khôi phục gần đúng nhóm thật (ARI ≥ 0,97), và GroupKFold là
 
 **Kết luận trung thực.** Nghi vấn ở mục 2.2 **không được xác nhận**: điểm của hai mô hình tốt nhất không giảm khi CV theo nhóm, trong khi cùng quy trình phát hiện rõ rò rỉ trên dữ liệu ×10 nhân tạo. Cách giải thích hợp lý là mô hình học **luật sinh dữ liệu** (thời lượng buổi tập, giới tính) chứ không học thuộc láng giềng. **Giới hạn:** không có file gốc 973 dòng nên ta chỉ nói được "không phát hiện", không chứng minh được "không có". Nếu bộ tăng cường dùng nhiễu lớn (cỡ khoảng cách giữa các hội viên thật), các bản anh em không còn khác gì hai hội viên khác nhau, và khi đó cũng không còn gì để rò rỉ.
 
+### 4.5. Khoảng dự đoán cho % mỡ
+
+**Vì sao cần.** Một MAE chung (≈ 2,3 điểm %) nói sai số *trung bình*, không nói "% mỡ thật của hội viên này có thể nằm trong khoảng nào". Phần dư lại **không đồng đều**: trên tập calibration, độ lệch chuẩn phần dư của RandomForest là 1,40 ở nhóm buổi tập > 1,5 giờ (mức 3, % mỡ 10–20 %) so với 2,93 ở phần còn lại. Lệnh: `python -m src.extend --only intervals` (≈ 6 giây). Kết quả: `fat_intervals.json`, `fat_intervals_by_group.csv`.
+
+**Phương pháp** (α = 0,10, mục tiêu độ phủ 90 %):
+- **(A) Split conformal** (Lei et al., 2018): fit RandomForest đã chọn (giữ siêu tham số) trên *train-proper*, điểm số = |y − ŷ| trên *calibration*, lượng tử hữu hạn mẫu q̂ = giá trị nhỏ thứ ⌈(n+1)(1−α)⌉. Khoảng = ŷ ± q̂, độ rộng cố định.
+- **(B) CQR — conformalized quantile regression** (Romano et al., 2019): hai `GradientBoostingRegressor(loss="quantile")` ở mức 5 % và 95 % (300 cây, độ sâu 3, learning rate 0,05; **cố định, không tinh chỉnh**), điểm số = max(L − y, y − H). Khoảng = [L − q̂, H + q̂], độ rộng thay đổi theo hội viên.
+- **Chia dữ liệu:** tập train 7784 dòng chia tiếp 75/25 (seed 42) thành train-proper 5838 dòng và calibration 1946 dòng. **Tập test 1946 dòng chỉ dùng để đánh giá**, đúng tinh thần "test dùng một lần".
+
+**Chọn phương pháp cho app — không nhìn tập test.** Quy tắc đặt trước: dùng CQR nếu tỉ lệ độ lệch chuẩn phần dư (trên calibration) giữa nhóm thời lượng > 1,5 giờ và phần còn lại ≥ 1,25; ngược lại dùng split conformal. Tỉ lệ đo được là **2,10**, nên app dùng **CQR**.
+
+**Kết quả trên tập test** (CI 95 % Wilson cho độ phủ):
+
+| Phương pháp | Độ phủ | CI 95 % | Độ rộng TB | Độ rộng trung vị |
+|---|---|---|---|---|
+| Split conformal (quanh RF train-proper, có bảo đảm) | 0,901 | 0,887–0,914 | 8,70 | 8,70 |
+| Split conformal (quanh RF chính, như app sẽ hiển thị) | 0,899 | 0,885–0,911 | 8,70 | 8,70 |
+| **CQR** (app dùng) | **0,885** | 0,870–0,898 | **8,02** | 8,91 |
+
+**Độ phủ có điều kiện** (`fat_intervals_coverage.png`):
+
+| Nhóm | Split: độ phủ | Split: độ rộng | CQR: độ phủ | CQR: độ rộng |
+|---|---|---|---|---|
+| Mức 1 (n = 734) | 0,877 | 8,70 | 0,891 | 8,90 |
+| Mức 2 (n = 825) | 0,870 | 8,70 | 0,898 | 8,98 |
+| Mức 3 (n = 387) | 1,000 | 8,70 | 0,845 | 4,31 |
+| Nữ (n = 924) | 0,903 | 8,70 | 0,898 | 8,20 |
+| Nam (n = 1022) | 0,895 | 8,70 | 0,873 | 7,86 |
+
+**Nhận xét:**
+- Split conformal đạt đúng 90 % *tổng thể*, nhưng đó là trung bình của mức 1–2 bị phủ thiếu (0,87–0,88) và mức 3 bị phủ thừa (1,00): khoảng rộng 8,7 điểm là quá rộng cho mức 3 vốn chỉ nằm trong 10–20 %.
+- CQR **thích nghi**: khoảng ở mức 3 hẹp còn 4,3 điểm (bằng một nửa), mức 1–2 gần đúng 90 %. Độ rộng trung bình giảm từ 8,70 xuống 8,02.
+- Cái giá: độ phủ tổng thể của CQR là 0,885, CI 95 % (0,870–0,898) nằm ngay dưới 0,90. Bảo đảm conformal là bảo đảm *trung bình* theo các lần lấy tập calibration, nên một lần chia có thể lệch khoảng ±1 điểm; mức 3 bị phủ thiếu (0,845). Nhóm **không đổi phương pháp sau khi xem tập test**, vì làm vậy chính là dùng tập test để chọn mô hình. Hướng sửa có cơ sở là conformal theo nhóm (Mondrian conformal, hiệu chỉnh riêng cho từng nhóm thời lượng), để lại cho hướng phát triển.
+- Hai lượng tử không bị cắt chéo trên tập test (0 dòng), và không dòng nào cần nới khoảng để chứa dự đoán điểm của RF chính (tỉ lệ nới = 0).
+- Ví dụ (`fat_intervals_examples.png`): 60 hội viên tập test xếp theo dự đoán; khoảng thu hẹp rõ ở nhóm % mỡ thấp (mức 3).
+
+**Thuật ngữ:** đây là **khoảng dự đoán** (prediction interval) cho giá trị của *một hội viên*, không phải khoảng tin cậy (confidence interval) cho giá trị trung bình.
+
 ---
 
 ## 5. Chức năng hệ thống
@@ -357,13 +395,14 @@ Chạy sau `python -m src.train` (cần `models/fat_best.joblib` và `models/exp
 | Tùy chọn | Ý nghĩa |
 |---|---|
 | (không có) | Chạy mọi bước mở rộng |
-| `--only audit` | Chỉ chạy một hoặc vài bước |
+| `--only audit intervals` | Chỉ chạy một hoặc vài bước |
 | `--fast` | Ít độ mịn nhóm hơn (dùng trong kiểm thử) |
 | `--sample N` | Dùng N dòng ngẫu nhiên (phải khớp với lần chạy `src.train`) |
 | `--out-dir DIR` | Đọc mô hình và ghi kết quả dưới DIR |
 
 Kết quả đầu ra:
 - Mục 4.4 (kiểm toán rò rỉ): `audit_group_cv.csv`, `audit_summary.json`; hình `audit_group_cv.png`, `audit_positive_control.png`.
+- Mục 4.5 (khoảng dự đoán): `fat_intervals.json`, `fat_intervals_by_group.csv`; hình `fat_intervals_coverage.png`, `fat_intervals_examples.png`; mô hình `models/fat_interval.joblib` cho app.
 - `extend_summary.json`: kết luận và thời gian chạy từng bước.
 
 ### 5.2. Notebook EDA — `notebooks/01_eda.ipynb`
@@ -377,24 +416,25 @@ Notebook trình bày 9 mục phân tích (mục 2.3) và lưu 9 hình `eda_*.png
   - Mỗi ô **bị giới hạn trong miền giá trị của dữ liệu huấn luyện**, để tránh mô hình phải ngoại suy.
   - App không hỏi BMI (tự tính) và không hỏi calo.
 - **Kết quả:**
-  - % mỡ dự đoán **± MAE tập test** (≈ 2,3 điểm %).
+  - % mỡ dự đoán kèm **khoảng dự đoán 90 %** (CQR, mục 4.5). Nếu chưa chạy `python -m src.extend`, app quay về hiển thị "± MAE tập test" và nhắc chạy lệnh này bằng một thông báo `st.info` (không phải lỗi).
   - Mức kinh nghiệm 1–3 kèm mô tả ngắn và **biểu đồ xác suất từng mức**.
   - BMI tự tính.
 - **An toàn:**
   - Luôn hiển thị cảnh báo rằng dữ liệu là tổng hợp và kết quả không phải tư vấn y tế.
   - Ghi chú nếu % mỡ dự đoán rơi ra ngoài 10–35 %.
   - Nếu chưa có mô hình, app hiện thông báo lỗi kèm lệnh `python -m src.train` thay vì bị crash.
-- **Ví dụ:** nam, 30 tuổi, 70 kg, 1,70 m, Cardio, 3 buổi/tuần × 1,25 giờ, nhịp tim TB 145 → **% mỡ ≈ 25,1 % ± 2,3**, **mức 2** (xác suất 65 %), BMI 24,2.
+- **Ví dụ:** nam, 30 tuổi, 70 kg, 1,70 m, Cardio, 3 buổi/tuần × 1,25 giờ, nhịp tim TB 145 → **% mỡ ≈ 25,1 %, khoảng dự đoán 90 %: 20,6–29,6 %**, **mức 2** (xác suất 65 %), BMI 24,2.
 
 ### 5.4. Kiểm thử — `pytest -q`
 
-Có 25 kiểm thử, tất cả đều đạt:
+Có 31 kiểm thử, tất cả đều đạt:
 - Lược đồ và phép chia dữ liệu.
 - Cách tính BMI.
 - Bảo đảm biến mục tiêu và calo không lọt vào đặc trưng.
 - Một lần huấn luyện nhanh đầu-cuối trên 1500 dòng: kiểm tra mọi file đầu ra và ngưỡng chất lượng.
 - `MemberPredictor`: dự đoán, kẹp giá trị, báo lỗi khi thiếu input hoặc thiếu mô hình, và dự đoán đúng luật (5 buổi × 1,8 giờ → mức 3; 2 buổi × 0,6 giờ → mức 1).
 - App Streamlit qua `AppTest`: hiển thị dự đoán, cập nhật khi đổi input, báo lỗi khi thiếu mô hình.
+- Khoảng dự đoán (`test_intervals.py`): công thức lượng tử conformal, CI Wilson, độ phủ ≥ 0,80 trên lần chạy nhanh, dự đoán điểm nằm trong khoảng, predictor vẫn chạy khi thiếu mô hình khoảng; app hiển thị "Khoảng dự đoán 90 %".
 - Kiểm toán rò rỉ (`test_audit.py`): nhóm nằm gọn trong một ô Giới tính × Loại hình, quy tắc kết luận, đối chứng dương phát hiện được rò rỉ, và đầu ra của `src.extend --fast`.
 
 ---
@@ -411,6 +451,7 @@ src/
 ├── visualizer.py     Visualizer
 ├── predictor.py      MemberPredictor, Prediction
 ├── audit.py          LeakageAuditor (mục 4.4)
+├── intervals.py      FatIntervalModel, conformal_quantile, wilson_ci (mục 4.5)
 ├── extend.py         python -m src.extend: các bước mở rộng
 └── train.py          train_task(), compute_findings(), run(), main()
 app.py                giao diện Streamlit (chỉ UI, logic nằm ở MemberPredictor)
@@ -441,14 +482,18 @@ app.py                giao diện Streamlit (chỉ UI, logic nằm ở MemberPre
 | **Visualizer** | `distributions`, `categorical_counts`, `correlation_heatmap`, `box_by_group`, `crosstab_heatmap`, `calories_scatter`, `pairplot_key` | Hình EDA |
 | | `model_comparison`, `pred_vs_actual`, `residuals`, `confusion_matrix`, `importance_bar`, `shap_summary` | Hình kết quả |
 | | `audit_group_cv`, `audit_positive_control` | Hình kiểm toán rò rỉ (mục 4.4) |
+| | `interval_coverage`, `interval_examples` | Hình khoảng dự đoán (mục 4.5) |
 | | `save(fig, name)` | Lưu PNG vào `reports/figures/` |
 | **LeakageAuditor** | `build_groups(df, n_groups)` | KMeans trong từng ô Giới tính × Loại hình tập; tổng ≈ `n_groups` nhóm "anh em" |
 | | `key_group_stats(df)`, `nn_stats(df)` | Nhóm theo khóa trùng khớp; đường cong khoảng cách láng giềng thứ k |
 | | `compare(pipe, X, y, kind, groupings)`, `verdict(table, metric)` | CV ngẫu nhiên vs CV theo nhóm; kết luận theo quy tắc đặt trước |
 | | `knn_canary`, `sibling_residual_corr`, `positive_control` | Các lăng kính phụ và đối chứng dương ×10 |
+| **FatIntervalModel** | `fit(X, y, point_pipeline)` | Fit RF (split) và hai GBR lượng tử (CQR) trên train-proper, tính q̂ trên calibration, chọn phương pháp cho app theo quy tắc chỉ dùng train |
+| | `raw_interval(X, method)`, `predict_interval(X, point)` | Khoảng có bảo đảm; khoảng hiển thị quanh dự đoán điểm của mô hình chính |
+| | `evaluate(X, y, point, groups)` | Độ phủ (CI Wilson), độ rộng, theo mức và giới tính |
 | **MemberPredictor** | `__init__(models_dir)` | Nạp hai pipeline. Báo `FileNotFoundError` rõ ràng nếu thiếu |
 | | `clamp(member)` | Kẹp input vào miền dữ liệu huấn luyện |
-| | `predict(member)` | Trả về `Prediction`: % mỡ, MAE, cờ ngoài miền, mức, xác suất, BMI |
+| | `predict(member)` | Trả về `Prediction`: % mỡ, MAE, cờ ngoài miền, mức, xác suất, BMI, khoảng dự đoán (`fat_lo`, `fat_hi`; `None` nếu chưa chạy `src.extend`) |
 
 **Quy ước:**
 - Tên lớp, hàm và biến viết bằng tiếng Anh.
@@ -478,7 +523,7 @@ app.py                giao diện Streamlit (chỉ UI, logic nằm ở MemberPre
 
 ### 8.1. Kết quả đạt được
 
-- Xây dựng hoàn chỉnh quy trình khoa học dữ liệu, có thể tái lập bằng một lệnh, kèm 25 kiểm thử tự động.
+- Xây dựng hoàn chỉnh quy trình khoa học dữ liệu, có thể tái lập bằng một lệnh, kèm 31 kiểm thử tự động.
 - **% mỡ cơ thể:** RandomForest đạt **MAE 2,31 điểm %, R² 0,816** trên tập test. Mô hình vượt xa hồi quy tuyến tính (R² 0,60), và tái lập được baseline của đề bài mà không cần calo hay mức kinh nghiệm.
 - **Mức kinh nghiệm:** XGBoost đạt **accuracy 0,906, macro-F1 0,921**. Mọi lỗi đều nằm giữa mức 1 và 2, và mức 3 được phân loại đúng hoàn toàn.
 - Các phát hiện về dữ liệu:
@@ -488,6 +533,7 @@ app.py                giao diện Streamlit (chỉ UI, logic nằm ở MemberPre
   - Có dấu hiệu dữ liệu tăng cường ×10.
 - Ứng dụng Streamlit dễ dùng, có giới hạn input và cảnh báo phù hợp.
 - **Kiểm toán rò rỉ (mục 4.4):** GroupKFold theo nhóm láng giềng không làm giảm điểm (MAE 2,303 → 2,308; macro-F1 0,928 → 0,927), trong khi đối chứng dương ×10 cho chênh lệch +0,62 MAE. Nghi vấn rò rỉ không được xác nhận.
+- **Khoảng dự đoán 90 % (mục 4.5):** so sánh split conformal (độ phủ test 0,901, rộng 8,70) với CQR (0,885, rộng TB 8,02 và thích nghi: 4,3 điểm ở mức 3). App hiển thị khoảng CQR, chọn bằng quy tắc chỉ dùng dữ liệu train.
 
 ### 8.2. Hạn chế
 
@@ -500,7 +546,7 @@ app.py                giao diện Streamlit (chỉ UI, logic nằm ở MemberPre
 - Thu thập dữ liệu thật, có % mỡ đo bằng thiết bị chuẩn.
 - Lấy bộ dữ liệu gốc 973 dòng để ghép mỗi dòng với dòng gốc của nó, rồi lặp lại kiểm toán ở mục 4.4 với nhóm thật.
 - Xem mức kinh nghiệm như bài toán **thứ bậc** (ordinal regression) thay vì đa lớp thông thường.
-- Ước lượng khoảng tin cậy cho từng dự đoán (quantile regression, conformal prediction) thay vì dùng một MAE chung.
+- Khoảng dự đoán: conformal theo nhóm (Mondrian) để sửa độ phủ thiếu của CQR ở mức 3; CV+/jackknife+ để không phải tách riêng tập calibration; tinh chỉnh mô hình lượng tử.
 
 ---
 
@@ -517,3 +563,5 @@ app.py                giao diện Streamlit (chỉ UI, logic nằm ở MemberPre
 9. Streamlit, https://streamlit.io. Phiên bản sử dụng: streamlit 1.68.0.
 10. Project Jupyter (notebook 7.7.0, nbconvert 7.18.0); joblib 1.6.0; pytest 9.2.0.
 11. Roberts, D. R. et al. (2017). *Cross-validation strategies for data with temporal, spatial, hierarchical, or phylogenetic structure*. Ecography 40(8), 913–929.
+12. Lei, J., G'Sell, M., Rinaldo, A., Tibshirani, R. J., Wasserman, L. (2018). *Distribution-Free Predictive Inference for Regression*. JASA 113(523), 1094–1111.
+13. Romano, Y., Patterson, E., Candès, E. (2019). *Conformalized Quantile Regression*. NeurIPS 2019.

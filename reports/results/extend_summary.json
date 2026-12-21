@@ -5,7 +5,13 @@
     "audit": {
       "conclusion": "không phát hiện rò rỉ: điểm không giảm khi CV theo nhóm, trong khi đối chứng dương cho thấy quy trình phát hiện được rò rỉ khi có",
       "runtime_s": 31.0
+    },
+    "intervals": {
+      "app_method": "cqr",
+      "test_coverage": 0.8848920863309353,
+      "mean_width": 8.0214849641501,
+      "runtime_s": 5.8
     }
   },
-  "runtime_s": 31.0
+  "runtime_s": 5.9
 }

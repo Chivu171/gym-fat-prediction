@@ -31,3 +31,12 @@ def test_app_without_models(tmp_path, monkeypatch):
     assert not at.exception
     assert len(at.error) == 1
     assert "python -m src.train" in [c.value for c in at.code][0]
+
+
+def test_app_shows_interval(extended_dir, monkeypatch):
+    out, _ = extended_dir
+    monkeypatch.setenv("GYM_MODELS_DIR", str(out / "models"))
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    assert not at.exception
+    assert len(at.error) == 0
+    assert any("Khoảng dự đoán 90 %" in c.value for c in at.caption)

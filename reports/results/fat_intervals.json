@@ -1,0 +1,64 @@
+{
+  "alpha": 0.1,
+  "target_coverage": 0.9,
+  "n_train_proper": 5838,
+  "n_calibration": 1946,
+  "n_test": 1946,
+  "q_split": 4.348900091727717,
+  "q_cqr": -0.007946097851444733,
+  "quantile_crossings_test": 0,
+  "selection_rule": "CQR nếu tỉ lệ std phần dư (calibration) giữa nhóm thời lượng > 1,5 giờ và phần còn lại ≥ 1.25, ngược lại split conformal; chỉ dùng dữ liệu train",
+  "residual_std_calibration": {
+    "duration_gt_1_5h": 1.3964123200421192,
+    "duration_le_1_5h": 2.9343820948706023
+  },
+  "hetero_ratio": 2.101372247118311,
+  "app_method": "cqr",
+  "methods": {
+    "split": "Split conformal (RandomForest)",
+    "cqr": "CQR (GradientBoosting quantile)"
+  },
+  "test": {
+    "split_raw": {
+      "coverage": 0.9013360739979445,
+      "coverage_ci95": [
+        0.8872850834874627,
+        0.9138056307531196
+      ],
+      "mean_width": 8.697800183455435,
+      "median_width": 8.697800183455435
+    },
+    "split_app": {
+      "coverage": 0.8987667009249743,
+      "coverage_ci95": [
+        0.884569217017449,
+        0.9113928754930402
+      ],
+      "mean_width": 8.697800183455435,
+      "median_width": 8.697800183455435
+    },
+    "cqr_raw": {
+      "coverage": 0.8848920863309353,
+      "coverage_ci95": [
+        0.8699472601327042,
+        0.8983202750352809
+      ],
+      "mean_width": 8.0214849641501,
+      "median_width": 8.908290451542987
+    },
+    "cqr_app": {
+      "coverage": 0.8848920863309353,
+      "coverage_ci95": [
+        0.8699472601327042,
+        0.8983202750352809
+      ],
+      "mean_width": 8.0214849641501,
+      "median_width": 8.908290451542987,
+      "share_widened_to_contain_point": 0.0
+    }
+  },
+  "variants": {
+    "raw": "khoảng có bảo đảm lý thuyết (split: quanh RF fit trên train-proper)",
+    "app": "khoảng hiển thị trong app: quanh dự đoán của mô hình chính, nới để chứa điểm dự đoán"
+  }
+}

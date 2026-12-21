@@ -56,6 +56,18 @@ BƯỚC 4. HUẤN LUYỆN MÔ HÌNH
   Muốn khôi phục thì chạy lại "python -m src.train".
 
 
+BƯỚC 4b. CHẠY CÁC PHÂN TÍCH MỞ RỘNG
+----------------------------------
+      python -m src.extend
+
+- Cần các mô hình của Bước 4. Lệnh này không huấn luyện lại mô hình chính.
+- Các bước (chạy riêng bằng --only):
+      python -m src.extend --only audit     kiểm toán rò rỉ do dữ liệu tăng cường (~30 giây)
+- Kết quả ghi vào reports/results/ (audit_*.csv/json, extend_summary.json)
+  và reports/figures/ (audit_*.png).
+- Nếu đã chạy "src.train --sample N --out-dir DIR" thì dùng cùng "--sample N --out-dir DIR".
+
+
 BƯỚC 5. CHẠY NOTEBOOK EDA
 ------------------------
 Notebook notebooks/01_eda.ipynb đã được chạy sẵn và lưu output. Để xem hoặc chạy lại:
@@ -82,12 +94,13 @@ Muốn dừng ứng dụng thì nhấn Ctrl + C trong terminal.
 BƯỚC 7. CHẠY KIỂM THỬ
 --------------------
       pytest -q
-Kết quả mong đợi: "20 passed" (mất khoảng 20 giây). Bộ kiểm thử gồm:
+Kết quả mong đợi: "25 passed" (mất khoảng 25 giây). Bộ kiểm thử gồm:
   - kiểm tra dữ liệu;
   - kiểm tra tiền xử lý;
   - một lần huấn luyện nhanh đầu-cuối trên 1500 dòng, ghi vào thư mục tạm;
   - kiểm tra MemberPredictor;
-  - kiểm tra giao diện Streamlit bằng AppTest.
+  - kiểm tra giao diện Streamlit bằng AppTest;
+  - kiểm toán rò rỉ (nhóm "anh em", đối chứng dương, đầu ra của src.extend --fast).
 
 
 BƯỚC 8. XỬ LÝ SỰ CỐ
@@ -110,7 +123,7 @@ CẤU TRÚC THƯ MỤC (tóm tắt)
 -------------------------
   app.py              ứng dụng Streamlit
   src/                mã nguồn: DataLoader, Preprocessor, ModelTrainer, Evaluator, Visualizer,
-                      MemberPredictor, train.py
+                      MemberPredictor, LeakageAuditor, train.py, extend.py
   data/               bộ dữ liệu CSV
   notebooks/          notebook EDA
   reports/figures/    hình vẽ

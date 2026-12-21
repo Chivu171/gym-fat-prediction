@@ -25,3 +25,13 @@ def member():
         "max_bpm": 180, "avg_bpm": 145, "resting_bpm": 62, "session_duration_h": 1.25,
         "water_intake_l": 2.5, "workout_frequency": 3, "workout_type": "Cardio",
     }
+
+
+@pytest.fixture(scope="session")
+def extended_dir(trained_dir):
+    """Chạy `src.extend` (chế độ nhanh) trên cùng thư mục với `trained_dir` (cùng mẫu 1500 dòng)."""
+    from src.extend import run as run_extend
+
+    out, _ = trained_dir
+    summary = run_extend(fast=True, sample=1500, out_dir=out, log=lambda *_: None)
+    return out, summary

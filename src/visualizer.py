@@ -223,3 +223,46 @@ class Visualizer:
         fig = plt.gcf()
         fig.suptitle(title, y=1.02)
         return fig
+
+    # ------------------------------------------------------------------ Mở rộng: kiểm toán rò rỉ
+    def audit_group_cv(self, table: pd.DataFrame):
+        """KFold ngẫu nhiên vs CV theo nhóm ở nhiều độ mịn nhóm, cho cả hai bài toán (mean ± std)."""
+        panels = [("fat", "mae", "% mỡ — MAE (thấp hơn tốt hơn)"),
+                  ("exp", "f1_macro", "Mức kinh nghiệm — macro-F1 (cao hơn tốt hơn)")]
+        fig, axes = plt.subplots(1, 2, figsize=(12, 4.2))
+        for ax, (task, m, title) in zip(axes, panels):
+            t = table[table["task"] == task].reset_index(drop=True)
+            labels = ["Ngẫu nhiên" if s == "random" else f"Nhóm ({n})"
+                      for s, n in zip(t["scheme"], t["n_groups"])]
+            colors = ["#4C72B0" if s == "random" else "#DD8452" for s in t["scheme"]]
+            ax.bar(labels, t[f"{m}_mean"], yerr=t[f"{m}_std"], color=colors, capsize=4)
+            lo = (t[f"{m}_mean"] - 3 * t[f"{m}_std"]).min()
+            hi = (t[f"{m}_mean"] + 3 * t[f"{m}_std"]).max()
+            ax.set_ylim(lo, hi)
+            for i, v in enumerate(t[f"{m}_mean"]):
+                ax.text(i, lo + 0.04 * (hi - lo), f"{v:.3f}", ha="center", fontsize=9, color="white",
+                        fontweight="bold")
+            ax.set_title(f"{title}\n{t['model'].iloc[0]}")
+            ax.tick_params(axis="x", rotation=20)
+        fig.suptitle("CV ngẫu nhiên vs CV theo nhóm 'anh em' (tập train, 5 fold)", y=1.02)
+        fig.tight_layout()
+        return fig
+
+    def audit_positive_control(self, control: list[dict], real_random: float, real_grouped: float):
+        """MAE KFold vs GroupKFold: dữ liệu thật so với đối chứng dương (bản sao ×10 nhân tạo)."""
+        names = ["Dữ liệu thật"] + [f"Bản sao ×10\nnhiễu {c['noise_level']:g}σ" for c in control]
+        rand = [real_random] + [c["mae_random"] for c in control]
+        grp = [real_grouped] + [c["mae_grouped_kmeans"] for c in control]
+        x = np.arange(len(names))
+        fig, ax = plt.subplots(figsize=(8, 4.5))
+        ax.bar(x - 0.2, rand, 0.4, label="KFold ngẫu nhiên", color="#4C72B0")
+        ax.bar(x + 0.2, grp, 0.4, label="GroupKFold (nhóm KMeans)", color="#DD8452")
+        for i, (a, b) in enumerate(zip(rand, grp)):
+            ax.text(i - 0.2, a, f"{a:.2f}", ha="center", va="bottom", fontsize=9)
+            ax.text(i + 0.2, b, f"{b:.2f}", ha="center", va="bottom", fontsize=9)
+        ax.set_xticks(x, names)
+        ax.set_ylabel("MAE % mỡ (5-fold CV)")
+        ax.set_title("Đối chứng dương: quy trình phát hiện được rò rỉ khi rò rỉ thực sự có")
+        ax.legend(loc="lower right")
+        fig.tight_layout()
+        return fig

@@ -34,7 +34,7 @@ Các cột: `Age, Gender, Weight (kg), Height (m), Max_BPM, Avg_BPM, Resting_BPM
    - % mỡ **giảm** khi cân nặng tăng.
    - Nhiều biến có phân phối đều.
    - Chỉ riêng các đặc trưng cơ thể (tuổi, giới tính, cân nặng, chiều cao, BMI) chỉ đạt R² 0.486.
-   - Các bản "anh em" có nhiễu của cùng một dòng gốc có thể nằm ở cả train lẫn test, nên điểm số **có thể bị thổi phồng**.
+   - Nghi vấn các bản "anh em" của cùng một dòng gốc nằm ở cả train lẫn test làm **thổi phồng điểm số** đã được kiểm toán bằng GroupKFold: **không phát hiện** (xem [Kiểm toán rò rỉ](#kiểm-toán-rò-rỉ-do-dữ-liệu-tăng-cường)).
 
 ## Kết quả
 
@@ -67,6 +67,27 @@ Giao thức đánh giá:
 
 Cột test của các mô hình không được chọn chỉ để tham khảo. Việc chọn mô hình chỉ dựa vào CV. Toàn bộ số liệu nằm trong `reports/results/`.
 
+### Kiểm toán rò rỉ do dữ liệu tăng cường
+
+Lệnh `python -m src.extend --only audit` (≈ 31 giây) kiểm tra xem điểm CV có bị thổi phồng do các dòng "anh em" gần trùng hay không. Chi tiết ở mục 4.4 của [`report.md`](report.md).
+
+- Khóa trùng khớp gợi ý (Age, Gender, Workout_Type, Max_BPM, Resting_BPM) cho 9575 nhóm, trong đó 9424 nhóm chỉ có 1 dòng, nên **không dùng được**. Khoảng cách láng giềng không có bước nhảy sau k = 9 (d10/d9 = 1,015).
+- Nhóm "anh em" được dựng bằng **KMeans trong từng ô Giới tính × Loại hình tập** (≈ n/10 = 973 nhóm, chỉ trên input số), rồi so sánh CV ngẫu nhiên với GroupKFold trên tập train, dùng đúng mô hình đã chọn.
+- Quy tắc đặt trước: thay đổi "không đáng kể" nếu |Δ| < độ lệch chuẩn giữa các fold.
+
+| Bài toán | CV ngẫu nhiên | GroupKFold (972 nhóm) | 30 nhóm | Kết luận |
+|---|---|---|---|---|
+| % mỡ, MAE (RandomForest) | 2.303 ± 0.028 | 2.308 ± 0.040 | 2.307 ± 0.133 | không đáng kể |
+| Mức KN, macro-F1 (XGBoost) | 0.928 ± 0.006 | 0.927 ± 0.005 | 0.925 ± 0.006 | không đáng kể |
+
+**Đối chứng dương:** trên 973 dòng thật nhân ×10 kèm nhiễu 0,05σ, cùng quy trình cho MAE 1.842 (KFold) → 2.458 (GroupKFold), tức **+0.616**. Vậy quy trình đủ lực phát hiện rò rỉ khi có. KNN k = 1 (mô hình "học thuộc") chỉ tăng MAE 3,8 % khi chia theo nhóm; tương quan phần dư giữa hai láng giềng là −0.008.
+
+**Kết luận:** nghi vấn rò rỉ **không được xác nhận**. Không có file gốc nên chỉ nói được "không phát hiện", không phải "chắc chắn không có".
+
+| | |
+|---|---|
+| ![CV ngẫu nhiên vs theo nhóm](reports/figures/audit_group_cv.png) | ![Đối chứng dương](reports/figures/audit_positive_control.png) |
+
 ### Hình minh họa
 
 | | |
@@ -76,7 +97,7 @@ Cột test của các mô hình không được chọn chỉ để tham khảo. 
 | ![SHAP % mỡ](reports/figures/fat_shap_summary.png) | ![Calo gần như tất định](reports/figures/eda_calories_vs_duration_bpm.png) |
 | ![Ma trận tương quan](reports/figures/eda_correlation_heatmap.png) | ![% mỡ theo loại hình tập](reports/figures/eda_fat_by_workout_type.png) |
 
-Đủ 18 hình nằm trong [`reports/figures/`](reports/figures/).
+Đủ 20 hình nằm trong [`reports/figures/`](reports/figures/).
 
 ## Cài đặt và chạy nhanh
 
@@ -88,6 +109,7 @@ source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
 python -m src.train                  # huấn luyện đầy đủ (~2 phút), ghi models/ và reports/
+python -m src.extend                 # các phân tích mở rộng (cần models/ ở bước trên)
 streamlit run app.py                 # mở http://localhost:8501
 ```
 
@@ -96,7 +118,7 @@ Các lệnh khác:
 ```bash
 python -m src.train --fast --out-dir /tmp/thu_nhanh   # chạy thử nhanh (~25 giây), không ghi đè kết quả chính
 jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb   # chạy lại EDA
-pytest -q                            # 20 kiểm thử
+pytest -q                            # 25 kiểm thử
 ```
 
 ## Cấu trúc dự án
@@ -114,10 +136,12 @@ pytest -q                            # 20 kiểm thử
 │   ├── evaluator.py            # Evaluator
 │   ├── visualizer.py           # Visualizer
 │   ├── predictor.py            # MemberPredictor (dùng trong app)
+│   ├── audit.py                # LeakageAuditor (kiểm toán rò rỉ)
+│   ├── extend.py               # python -m src.extend [--fast] [--only audit]
 │   └── train.py                # python -m src.train [--fast] [--task fat|exp|all]
 ├── models/                     # *.joblib sinh ra khi huấn luyện (không đưa lên git)
 ├── reports/
-│   ├── figures/                # 9 hình EDA + 9 hình kết quả
+│   ├── figures/                # 9 hình EDA + 9 hình kết quả + 2 hình mở rộng
 │   └── results/                # Bảng CV, chỉ số test, best params, findings, importance
 ├── tests/                      # pytest
 ├── report.md                   # Báo cáo (tiếng Việt)
@@ -134,14 +158,15 @@ pytest -q                            # 20 kiểm thử
 | `ModelTrainer` | Định nghĩa các mô hình và không gian siêu tham số, tinh chỉnh bằng 5-fold CV, chọn mô hình tốt nhất, lưu/đọc pipeline |
 | `Evaluator` | Tính MAE/RMSE/R², accuracy/macro-F1/ma trận nhầm lẫn, permutation importance, SHAP |
 | `Visualizer` | Vẽ các hình EDA và hình kết quả (dùng chung cho notebook và script) |
+| `LeakageAuditor` | Dựng nhóm "anh em" bằng KMeans, so sánh CV ngẫu nhiên với GroupKFold, đối chứng dương ×10 |
 | `MemberPredictor` | Nạp mô hình đã lưu, kẹp input vào miền dữ liệu, dự đoán cho một hội viên |
 
 ## Hạn chế
 
-- Dữ liệu tổng hợp, nhiều khả năng đã được tăng cường ×10. Điểm số có thể lạc quan hơn thực tế, và mô hình không áp dụng được cho người thật.
+- Dữ liệu tổng hợp, nhiều khả năng đã được tăng cường ×10. Mô hình không áp dụng được cho người thật.
 - `Experience_Level` gần như là hàm của tần suất và thời lượng tập.
-- Không nhóm được các dòng về 973 bản gốc, nên không thể làm GroupKFold.
-- Hướng phát triển: phân loại thứ bậc (ordinal), thu thập dữ liệu thật, đánh giá theo nhóm.
+- Không có file gốc 973 dòng nên nhóm "anh em" chỉ dựng gần đúng bằng KMeans. Kiểm toán GroupKFold không phát hiện rò rỉ, nhưng không chứng minh được là không có.
+- Hướng phát triển: phân loại thứ bậc (ordinal), thu thập dữ liệu thật, ghép dòng với file gốc để kiểm toán với nhóm thật.
 
 ## Giấy phép
 

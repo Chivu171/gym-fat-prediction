@@ -78,7 +78,7 @@ Bộ dữ liệu nhiều khả năng là **bản tăng cường (augmented) ×10
 2. Không có dòng trùng hoàn toàn, nhưng các điểm nằm gần nhau bất thường. Trong không gian đã chuẩn hóa, trung vị khoảng cách tới láng giềng gần nhất là **1,20** trên toàn bộ dữ liệu, so với **1,62** trên một mẫu ngẫu nhiên 973 dòng (tỉ lệ 1,35×). Nếu chỉ do mật độ tăng 10 lần trong ~13 chiều, tỉ lệ kỳ vọng chỉ khoảng 1,19×.
 3. Nhiều dấu hiệu dữ liệu tổng hợp khác (mục 2.3).
 
-**Hệ quả:** các bản "anh em" có nhiễu của cùng một hội viên gốc có thể rơi vào cả tập train lẫn tập test, khiến điểm đánh giá **có thể lạc quan hơn thực tế**. Vì không có file gốc để nhóm các dòng lại, nhóm không dùng được GroupKFold; điều này được nêu như một hạn chế.
+**Hệ quả:** các bản "anh em" có nhiễu của cùng một hội viên gốc có thể rơi vào cả tập train lẫn tập test, khiến điểm đánh giá **có thể lạc quan hơn thực tế**. Vì không có file gốc để nhóm các dòng lại, nhóm dựng các nhóm "anh em" gần đúng bằng KMeans và kiểm toán nghi vấn này bằng GroupKFold ở **mục 4.4**. Kết quả: **không phát hiện điểm số giảm** khi CV theo nhóm, dù một đối chứng dương cho thấy quy trình phát hiện được rò rỉ khi rò rỉ có thật.
 
 ### 2.3. Phân tích khám phá (EDA)
 
@@ -239,7 +239,7 @@ Siêu tham số tốt nhất của RandomForest: `n_estimators=100, max_depth=8,
 - Các mô hình phi tuyến (RandomForest, XGBoost, MLP, KNN) vượt xa mô hình tuyến tính: R² 0,77–0,82 so với 0,59–0,60. Quan hệ giữa đặc trưng và % mỡ là phi tuyến. Ví dụ, mức 3 có "bước nhảy" xuống 10–20 % khi thời lượng buổi tập vượt 1,5 giờ.
 - RandomForest và XGBoost gần như ngang nhau: chênh lệch MAE CV 0,006 nhỏ hơn độ lệch chuẩn giữa các fold.
 - Ridge không cải thiện so với LinearRegression (alpha tối ưu = 0,01), vì số đặc trưng ít và không có đa cộng tuyến nghiêm trọng.
-- Điểm CV và điểm test rất gần nhau, nên không có dấu hiệu quá khớp với tập train. Tuy vậy, rủi ro rò rỉ do dữ liệu tăng cường (2.2) vẫn có thể ảnh hưởng **cả hai**.
+- Điểm CV và điểm test rất gần nhau, nên không có dấu hiệu quá khớp với tập train. Rủi ro rò rỉ do dữ liệu tăng cường (2.2) được kiểm toán riêng ở mục 4.4: MAE CV gần như không đổi khi chuyển sang GroupKFold.
 - Biểu đồ dự đoán vs thực tế (`fat_pred_vs_actual.png`) và phần dư (`fat_residuals.png`) cho thấy phần dư gần đối xứng quanh 0, với MAE ≈ 2,3 điểm %. Mô hình cây không ngoại suy ra ngoài miền 10–35 %.
 
 **Độ quan trọng đặc trưng** (`fat_permutation_importance.png`, `fat_shap_summary.png`):
@@ -291,6 +291,41 @@ Siêu tham số tốt nhất của XGBoost: `n_estimators=600, max_depth=4, lear
 
 Kết quả của nhóm tái lập được các baseline, dù đã bỏ calo và biến mục tiêu chéo ra khỏi đầu vào.
 
+### 4.4. Kiểm toán rò rỉ do dữ liệu tăng cường
+
+**Câu hỏi.** Nếu 9730 dòng là 973 dòng gốc nhân ×10 kèm nhiễu, KFold ngẫu nhiên sẽ đặt các bản "anh em" của cùng một dòng gốc vào cả train lẫn validation. Mô hình khi đó chỉ cần "nhớ" anh em là đoán đúng, và điểm CV/test bị thổi phồng. Cách kiểm tra chuẩn là **GroupKFold** theo dòng gốc (Roberts et al., 2017). Lệnh: `python -m src.extend --only audit` (≈ 31 giây). Kết quả: `audit_summary.json`, `audit_group_cv.csv`.
+
+**Dựng nhóm "anh em".**
+- Khóa trùng khớp tuyệt đối gợi ý trong đề (Age, Gender, Workout_Type, Max_BPM, Resting_BPM) **không dùng được**: 9575 nhóm, trong đó 9424 nhóm chỉ có 1 dòng, nhóm lớn nhất có 3 dòng. Nếu có tăng cường thì các cột số nguyên cũng đã bị làm nhiễu.
+- Đường cong khoảng cách tới láng giềng thứ k (10 input số đã chuẩn hóa) tăng đều, **không có bước nhảy sau k = 9**: d10/d9 = 1,015. Bản sao ×10 thật sẽ tạo bước nhảy rõ.
+- Trung vị khoảng cách 1-NN là 1,044 trên toàn bộ dữ liệu so với 1,469 trên mẫu 973 dòng (tỉ lệ 1,41×). Đây vẫn là bằng chứng duy nhất cho giả thuyết tăng cường, và nó yếu vì các cột cân nặng/chiều cao/BMI tương quan làm giảm số chiều hiệu dụng. (Mục 2.2 dùng tập cột khác nên ra 1,35×.)
+- Vì vậy nhóm được dựng bằng **KMeans trong từng ô Giới tính × Loại hình tập**, tổng số cụm ≈ n/10 = 973, chỉ trên 10 input số đã chuẩn hóa (không dùng biến mục tiêu, để không lẫn "rò rỉ" với "ngoại suy"). Để kiểm tra độ nhạy, lặp lại với 300, 100 và 30 nhóm (chia càng thô càng bi quan).
+
+**Giao thức.** Dùng đúng mô hình đã chọn với siêu tham số đã tinh chỉnh (RandomForest cho % mỡ, XGBoost cho mức), chỉ trên **tập train 7784 dòng** (tập test không dùng). So sánh KFold(5) với GroupKFold(5) cho % mỡ; StratifiedKFold(5) với StratifiedGroupKFold(5) cho mức. **Quy tắc kết luận đặt trước khi chạy:** thay đổi là "không đáng kể" nếu |Δ| nhỏ hơn độ lệch chuẩn giữa các fold của CV ngẫu nhiên.
+
+| Bài toán | Chỉ số | CV ngẫu nhiên | 972 nhóm | 300 nhóm | 100 nhóm | 30 nhóm | Kết luận |
+|---|---|---|---|---|---|---|---|
+| % mỡ (RandomForest) | MAE | 2,303 ± 0,028 | 2,308 ± 0,040 | 2,301 ± 0,050 | 2,306 ± 0,072 | 2,307 ± 0,133 | Δ = +0,005 < 0,028 → **không đáng kể** |
+| Mức KN (XGBoost) | macro-F1 | 0,928 ± 0,006 | 0,927 ± 0,005 | 0,925 ± 0,008 | 0,925 ± 0,006 | 0,925 ± 0,006 | Δ = −0,001 < 0,006 → **không đáng kể** |
+
+(KMeans cho 972 thay vì 973 cụm do làm tròn khi chia theo ô.)
+
+**Quy trình có đủ "lực" để phát hiện rò rỉ không? — Đối chứng dương.** Lấy 973 dòng thật trong tập train, nhân ×10 và cộng nhiễu Gauss (σ = 0,05 hoặc 0,15 lần độ lệch chuẩn của từng cột, kể cả % mỡ), rồi chạy đúng quy trình trên:
+
+| Dữ liệu | ARI (KMeans vs nhóm thật) | MAE KFold | MAE GroupKFold (nhóm thật) | MAE GroupKFold (nhóm KMeans) | Chênh lệch |
+|---|---|---|---|---|---|
+| Dữ liệu thật | — | 2,303 | — | 2,308 | +0,005 |
+| Bản sao ×10, nhiễu 0,05σ | 0,999 | 1,842 | 2,441 | 2,458 | **+0,616** |
+| Bản sao ×10, nhiễu 0,15σ | 0,972 | 2,187 | 2,494 | 2,521 | **+0,335** |
+
+KMeans khôi phục gần đúng nhóm thật (ARI ≥ 0,97), và GroupKFold làm MAE tăng rõ khi rò rỉ có thật (`audit_positive_control.png`).
+
+**Hai lăng kính phụ.**
+- *"Chim hoàng yến" KNN k = 1* — mô hình học thuộc giỏi nhất: MAE 3,156 (ngẫu nhiên) → 3,276 (theo nhóm), tăng 3,8 %. Nếu có bản sao gần trùng, KNN-1 sẽ gần hoàn hảo trên KFold; ở đây nó kém xa RandomForest (2,30).
+- *Tương quan phần dư anh em:* tương quan giữa phần dư out-of-fold của một dòng và của láng giềng gần nhất là r = −0,008 (cặp ngẫu nhiên: −0,013). Anh em không chia sẻ "nhiễu" của dòng gốc.
+
+**Kết luận trung thực.** Nghi vấn ở mục 2.2 **không được xác nhận**: điểm của hai mô hình tốt nhất không giảm khi CV theo nhóm, trong khi cùng quy trình phát hiện rõ rò rỉ trên dữ liệu ×10 nhân tạo. Cách giải thích hợp lý là mô hình học **luật sinh dữ liệu** (thời lượng buổi tập, giới tính) chứ không học thuộc láng giềng. **Giới hạn:** không có file gốc 973 dòng nên ta chỉ nói được "không phát hiện", không chứng minh được "không có". Nếu bộ tăng cường dùng nhiễu lớn (cỡ khoảng cách giữa các hội viên thật), các bản anh em không còn khác gì hai hội viên khác nhau, và khi đó cũng không còn gì để rò rỉ.
+
 ---
 
 ## 5. Chức năng hệ thống
@@ -315,6 +350,22 @@ Kết quả đầu ra:
   - `run_summary.json`.
 - `reports/figures/`: 9 hình kết quả.
 
+#### Script mở rộng — `python -m src.extend`
+
+Chạy sau `python -m src.train` (cần `models/fat_best.joblib` và `models/exp_best.joblib`). Không huấn luyện lại hay thay đổi mô hình chính.
+
+| Tùy chọn | Ý nghĩa |
+|---|---|
+| (không có) | Chạy mọi bước mở rộng |
+| `--only audit` | Chỉ chạy một hoặc vài bước |
+| `--fast` | Ít độ mịn nhóm hơn (dùng trong kiểm thử) |
+| `--sample N` | Dùng N dòng ngẫu nhiên (phải khớp với lần chạy `src.train`) |
+| `--out-dir DIR` | Đọc mô hình và ghi kết quả dưới DIR |
+
+Kết quả đầu ra:
+- Mục 4.4 (kiểm toán rò rỉ): `audit_group_cv.csv`, `audit_summary.json`; hình `audit_group_cv.png`, `audit_positive_control.png`.
+- `extend_summary.json`: kết luận và thời gian chạy từng bước.
+
 ### 5.2. Notebook EDA — `notebooks/01_eda.ipynb`
 
 Notebook trình bày 9 mục phân tích (mục 2.3) và lưu 9 hình `eda_*.png`. Nó dùng lại `DataLoader` và `Visualizer`, nên không sao chép logic.
@@ -337,13 +388,14 @@ Notebook trình bày 9 mục phân tích (mục 2.3) và lưu 9 hình `eda_*.png
 
 ### 5.4. Kiểm thử — `pytest -q`
 
-Có 20 kiểm thử, tất cả đều đạt:
+Có 25 kiểm thử, tất cả đều đạt:
 - Lược đồ và phép chia dữ liệu.
 - Cách tính BMI.
 - Bảo đảm biến mục tiêu và calo không lọt vào đặc trưng.
 - Một lần huấn luyện nhanh đầu-cuối trên 1500 dòng: kiểm tra mọi file đầu ra và ngưỡng chất lượng.
 - `MemberPredictor`: dự đoán, kẹp giá trị, báo lỗi khi thiếu input hoặc thiếu mô hình, và dự đoán đúng luật (5 buổi × 1,8 giờ → mức 3; 2 buổi × 0,6 giờ → mức 1).
 - App Streamlit qua `AppTest`: hiển thị dự đoán, cập nhật khi đổi input, báo lỗi khi thiếu mô hình.
+- Kiểm toán rò rỉ (`test_audit.py`): nhóm nằm gọn trong một ô Giới tính × Loại hình, quy tắc kết luận, đối chứng dương phát hiện được rò rỉ, và đầu ra của `src.extend --fast`.
 
 ---
 
@@ -358,6 +410,8 @@ src/
 ├── evaluator.py      Evaluator
 ├── visualizer.py     Visualizer
 ├── predictor.py      MemberPredictor, Prediction
+├── audit.py          LeakageAuditor (mục 4.4)
+├── extend.py         python -m src.extend: các bước mở rộng
 └── train.py          train_task(), compute_findings(), run(), main()
 app.py                giao diện Streamlit (chỉ UI, logic nằm ở MemberPredictor)
 ```
@@ -386,7 +440,12 @@ app.py                giao diện Streamlit (chỉ UI, logic nằm ở MemberPre
 | | `cv_table(results, kind)` | Bảng "mean ± std" |
 | **Visualizer** | `distributions`, `categorical_counts`, `correlation_heatmap`, `box_by_group`, `crosstab_heatmap`, `calories_scatter`, `pairplot_key` | Hình EDA |
 | | `model_comparison`, `pred_vs_actual`, `residuals`, `confusion_matrix`, `importance_bar`, `shap_summary` | Hình kết quả |
+| | `audit_group_cv`, `audit_positive_control` | Hình kiểm toán rò rỉ (mục 4.4) |
 | | `save(fig, name)` | Lưu PNG vào `reports/figures/` |
+| **LeakageAuditor** | `build_groups(df, n_groups)` | KMeans trong từng ô Giới tính × Loại hình tập; tổng ≈ `n_groups` nhóm "anh em" |
+| | `key_group_stats(df)`, `nn_stats(df)` | Nhóm theo khóa trùng khớp; đường cong khoảng cách láng giềng thứ k |
+| | `compare(pipe, X, y, kind, groupings)`, `verdict(table, metric)` | CV ngẫu nhiên vs CV theo nhóm; kết luận theo quy tắc đặt trước |
+| | `knn_canary`, `sibling_residual_corr`, `positive_control` | Các lăng kính phụ và đối chứng dương ×10 |
 | **MemberPredictor** | `__init__(models_dir)` | Nạp hai pipeline. Báo `FileNotFoundError` rõ ràng nếu thiếu |
 | | `clamp(member)` | Kẹp input vào miền dữ liệu huấn luyện |
 | | `predict(member)` | Trả về `Prediction`: % mỡ, MAE, cờ ngoài miền, mức, xác suất, BMI |
@@ -406,7 +465,7 @@ app.py                giao diện Streamlit (chỉ UI, logic nằm ở MemberPre
 | 1 | **Vòng lặp đầu vào trong app.** `Experience_Level` là biến tương quan mạnh nhất với % mỡ (r = −0,66). Nếu dùng nó làm đặc trưng, app phải hỏi mức kinh nghiệm rồi lại dự đoán chính mức đó. | Chạy ablation: bỏ `Experience_Level` khỏi mô hình % mỡ (và bỏ `Fat_Percentage` khỏi mô hình mức) **không làm giảm** chất lượng mô hình cây. Từ đó, hai mô hình dùng chung một bộ input. |
 | 2 | **Calo gần như là biến suy diễn**, và hội viên không biết trước giá trị này. | Loại khỏi đầu vào, chứng minh bằng ablation, và trình bày như một phát hiện. |
 | 3 | **Mục tiêu phụ được sinh theo luật**, nên độ chính xác cao dễ gây hiểu lầm. | Phân tích bảng chéo mức × tần suất, chỉ ra luật, và diễn giải kết quả một cách trung thực trong báo cáo và app. |
-| 4 | **Dữ liệu tăng cường ×10** có thể làm rò rỉ thông tin giữa train và test. | Không có file gốc để nhóm lại, nên nhóm đo khoảng cách láng giềng gần nhất để định lượng nghi vấn và nêu rõ đây là hạn chế. Ngoài ra, dùng tập test tách biệt, chỉ đánh giá một lần, để tránh thêm thiên lệch do tinh chỉnh. |
+| 4 | **Dữ liệu tăng cường ×10** có thể làm rò rỉ thông tin giữa train và test. | Không có file gốc và khóa trùng khớp không dùng được, nên nhóm dựng nhóm "anh em" bằng KMeans trong từng ô Giới tính × Loại hình, so sánh KFold với GroupKFold ở 4 độ mịn, và chứng minh quy trình có đủ lực bằng một đối chứng dương ×10 (mục 4.4). Ngoài ra, dùng tập test tách biệt, chỉ đánh giá một lần, để tránh thêm thiên lệch do tinh chỉnh. |
 | 5 | **Tinh chỉnh và báo cáo trên cùng các fold** làm điểm số lạc quan. | Dùng giao thức 80/20: CV chỉ trên 80 % để tinh chỉnh và chọn mô hình; 20 % test chỉ dùng một lần. |
 | 6 | **XGBoost không nhận nhãn 1–3** ("Invalid classes… expected [0 1 2]"). | Viết lớp bọc `LabelEncodedClassifier` tương thích sklearn (dùng được với `clone` và SearchCV). |
 | 7 | **Không tương thích phiên bản.** scikit-learn 1.10 đổi tham số `C` của LogisticRegression thành `alpha`, và thêm thuộc tính `estimator_` cho RandomForest, khiến bước "bóc lớp bọc" trước SHAP lấy nhầm cây chưa huấn luyện. | Tinh chỉnh theo `alpha = 1/C`. Chỉ bóc lớp bọc khi mô hình đúng là `LabelEncodedClassifier`. |
@@ -419,7 +478,7 @@ app.py                giao diện Streamlit (chỉ UI, logic nằm ở MemberPre
 
 ### 8.1. Kết quả đạt được
 
-- Xây dựng hoàn chỉnh quy trình khoa học dữ liệu, có thể tái lập bằng một lệnh, kèm 20 kiểm thử tự động.
+- Xây dựng hoàn chỉnh quy trình khoa học dữ liệu, có thể tái lập bằng một lệnh, kèm 25 kiểm thử tự động.
 - **% mỡ cơ thể:** RandomForest đạt **MAE 2,31 điểm %, R² 0,816** trên tập test. Mô hình vượt xa hồi quy tuyến tính (R² 0,60), và tái lập được baseline của đề bài mà không cần calo hay mức kinh nghiệm.
 - **Mức kinh nghiệm:** XGBoost đạt **accuracy 0,906, macro-F1 0,921**. Mọi lỗi đều nằm giữa mức 1 và 2, và mức 3 được phân loại đúng hoàn toàn.
 - Các phát hiện về dữ liệu:
@@ -428,17 +487,18 @@ app.py                giao diện Streamlit (chỉ UI, logic nằm ở MemberPre
   - Mức kinh nghiệm được sinh theo luật.
   - Có dấu hiệu dữ liệu tăng cường ×10.
 - Ứng dụng Streamlit dễ dùng, có giới hạn input và cảnh báo phù hợp.
+- **Kiểm toán rò rỉ (mục 4.4):** GroupKFold theo nhóm láng giềng không làm giảm điểm (MAE 2,303 → 2,308; macro-F1 0,928 → 0,927), trong khi đối chứng dương ×10 cho chênh lệch +0,62 MAE. Nghi vấn rò rỉ không được xác nhận.
 
 ### 8.2. Hạn chế
 
 - Dữ liệu tổng hợp, nên **mô hình không áp dụng được cho người thật**. Các quan hệ như "% mỡ giảm khi cân nặng tăng" trái với sinh lý học.
-- Điểm số có thể bị thổi phồng do các bản tăng cường của cùng một dòng gốc nằm ở cả train và test.
+- Kiểm toán ở mục 4.4 không phát hiện điểm số bị thổi phồng do dữ liệu tăng cường, nhưng không có file gốc nên chỉ kết luận được "không phát hiện", chưa chứng minh được "không có".
 - Bài toán phân loại phần lớn chỉ học lại luật sinh dữ liệu.
 
 ### 8.3. Hướng phát triển
 
 - Thu thập dữ liệu thật, có % mỡ đo bằng thiết bị chuẩn.
-- Lấy bộ dữ liệu gốc 973 dòng để đánh giá bằng GroupKFold hoặc chỉ trên dữ liệu gốc.
+- Lấy bộ dữ liệu gốc 973 dòng để ghép mỗi dòng với dòng gốc của nó, rồi lặp lại kiểm toán ở mục 4.4 với nhóm thật.
 - Xem mức kinh nghiệm như bài toán **thứ bậc** (ordinal regression) thay vì đa lớp thông thường.
 - Ước lượng khoảng tin cậy cho từng dự đoán (quantile regression, conformal prediction) thay vì dùng một MAE chung.
 
@@ -456,3 +516,4 @@ app.py                giao diện Streamlit (chỉ UI, logic nằm ở MemberPre
 8. Hunter, J. D. (2007). *Matplotlib: A 2D Graphics Environment*. Phiên bản sử dụng: matplotlib 3.11.2. Waskom, M. (2021). *seaborn: statistical data visualization*. JOSS 6(60). Phiên bản sử dụng: seaborn 0.13.2.
 9. Streamlit, https://streamlit.io. Phiên bản sử dụng: streamlit 1.68.0.
 10. Project Jupyter (notebook 7.7.0, nbconvert 7.18.0); joblib 1.6.0; pytest 9.2.0.
+11. Roberts, D. R. et al. (2017). *Cross-validation strategies for data with temporal, spatial, hierarchical, or phylogenetic structure*. Ecography 40(8), 913–929.

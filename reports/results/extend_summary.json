@@ -1,0 +1,11 @@
+{
+  "fast": false,
+  "sample": null,
+  "steps": {
+    "audit": {
+      "conclusion": "không phát hiện rò rỉ: điểm không giảm khi CV theo nhóm, trong khi đối chứng dương cho thấy quy trình phát hiện được rò rỉ khi có",
+      "runtime_s": 31.0
+    }
+  },
+  "runtime_s": 31.0
+}

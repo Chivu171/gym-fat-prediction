@@ -1,0 +1,104 @@
+{
+  "n_rows_full": 9730,
+  "n_rows_train": 7784,
+  "groups_by_exact_keys": {
+    "keys": [
+      "age",
+      "gender",
+      "workout_type",
+      "max_bpm",
+      "resting_bpm"
+    ],
+    "n_groups": 9575,
+    "n_singletons": 9424,
+    "max_size": 3,
+    "size_counts": {
+      "1": 9424,
+      "2": 147,
+      "3": 4
+    }
+  },
+  "nearest_neighbour": {
+    "median_knn_distance": [
+      1.044380443482239,
+      1.193510000231146,
+      1.2767589106107224,
+      1.3337495487602047,
+      1.379457677256739,
+      1.4200953167873611,
+      1.4523701662475719,
+      1.4807953834608059,
+      1.5041323853496191,
+      1.5272707082358665,
+      1.5488581354517548,
+      1.5694731223501945,
+      1.5878788502622432,
+      1.6055037223714963,
+      1.6207347541044852
+    ],
+    "nn1_full": 1.044380443482239,
+    "nn1_subsample": 1.4688613961130983,
+    "n_subsample": 973,
+    "density_ratio": 1.406442839177961,
+    "d10_over_d9": 1.0153831691356536
+  },
+  "granularities": [
+    973,
+    300,
+    100,
+    30
+  ],
+  "verdict_rule": "|Δ| < std giữa các fold của CV ngẫu nhiên -> 'không đáng kể' (định trước khi chạy)",
+  "verdicts": {
+    "fat": {
+      "metric": "mae",
+      "random": 2.3026637031154946,
+      "grouped": 2.307889579347335,
+      "n_groups": 972,
+      "delta": 0.005225876231840232,
+      "random_fold_std": 0.02818849175459202,
+      "significant": false,
+      "label": "không đáng kể"
+    },
+    "exp": {
+      "metric": "f1_macro",
+      "random": 0.9277409067953937,
+      "grouped": 0.9270140562401448,
+      "n_groups": 972,
+      "delta": -0.0007268505552489035,
+      "random_fold_std": 0.005727399675506953,
+      "significant": false,
+      "label": "không đáng kể"
+    }
+  },
+  "knn1_canary": {
+    "mae_random": 3.1558998997809047,
+    "mae_grouped": 3.275673391417482,
+    "relative_increase": 0.037952246725218464
+  },
+  "sibling_residual_correlation": {
+    "r_nearest_neighbour": -0.008038659407128949,
+    "r_random_partner": -0.012866133389477319
+  },
+  "positive_control": [
+    {
+      "noise_level": 0.05,
+      "n_rows": 9730,
+      "ari_kmeans_vs_true": 0.9986753883401469,
+      "mae_random": 1.84205839753213,
+      "mae_grouped_true": 2.4410838127855685,
+      "mae_grouped_kmeans": 2.4576465483684364,
+      "gap_kmeans": 0.6155881508363064
+    },
+    {
+      "noise_level": 0.15,
+      "n_rows": 9730,
+      "ari_kmeans_vs_true": 0.9720210233186106,
+      "mae_random": 2.1865354996954496,
+      "mae_grouped_true": 2.4943536373258053,
+      "mae_grouped_kmeans": 2.5211710823302154,
+      "gap_kmeans": 0.3346355826347658
+    }
+  ],
+  "conclusion": "không phát hiện rò rỉ: điểm không giảm khi CV theo nhóm, trong khi đối chứng dương cho thấy quy trình phát hiện được rò rỉ khi có"
+}

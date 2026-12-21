@@ -204,6 +204,16 @@ def compute_findings(train_df: pd.DataFrame, fast: bool, log=print) -> dict:
         },
     }
     findings["ablation_random_forest"] = ablation
+
+    # Mô hình tuyến tính thì có hưởng lợi khi thêm Experience_Level (baseline R² 0.64 trong đề bài có cột này)
+    lin = {}
+    for name, extra in [("main_features", []), ("plus_experience_level", ["experience_level"])]:
+        prep = Preprocessor(config.NUMERIC_FEATURES + extra)
+        pipe = Pipeline([("prep", prep.build_transformer()), ("model", LinearRegression())])
+        out = cross_validate(pipe, df, df[config.TARGET_FAT], cv=kf,
+                             scoring={"mae": "neg_mean_absolute_error", "r2": "r2"})
+        lin[name] = {k: float(abs(out[f"test_{k}"].mean())) for k in ("mae", "r2")}
+    findings["ablation_linear_fat"] = lin
     log(f"[findings] ablation fat: " + ", ".join(f"{k} R2={v['r2']:.3f}" for k, v in ablation["fat"].items()))
 
     # 4) Experience_Level gần như được sinh theo luật từ tần suất và thời lượng tập

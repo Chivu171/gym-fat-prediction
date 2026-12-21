@@ -1,0 +1,15 @@
+# Python 3.12 — các phiên bản đã được kiểm thử
+pandas==3.1.2
+numpy==2.5.5
+scikit-learn==1.10.0
+xgboost==3.5.0
+shap==0.54.1
+matplotlib==3.11.2
+seaborn==0.13.2
+streamlit==1.68.0
+joblib==1.6.0
+jupyter==1.1.1
+nbconvert==7.18.0
+nbformat==5.11.1
+ipykernel==7.4.0
+pytest==9.2.0

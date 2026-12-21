@@ -1,0 +1,29 @@
+# Môi trường ảo
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Mô hình đã huấn luyện (file lớn, tạo lại bằng `python -m src.train`)
+models/*.joblib
+models/*.pkl
+
+# Hệ điều hành / IDE
+.DS_Store
+.vscode/
+.idea/
+
+# Ghi chú làm việc nội bộ (không thuộc repo công khai)
+TASK.md
+GRILL.md
+SPEC.md
+NOTES.md
+DONE.md
+.sleepytoken/

@@ -1,0 +1,225 @@
+"""Visualizer: vẽ biểu đồ EDA và biểu đồ kết quả mô hình (dùng chung cho notebook và script train)."""
+
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import seaborn as sns
+
+from . import config
+
+LABELS_VI = {
+    "age": "Tuổi",
+    "gender": "Giới tính",
+    "weight_kg": "Cân nặng (kg)",
+    "height_m": "Chiều cao (m)",
+    "max_bpm": "Nhịp tim tối đa (bpm)",
+    "avg_bpm": "Nhịp tim TB (bpm)",
+    "resting_bpm": "Nhịp tim nghỉ (bpm)",
+    "session_duration_h": "Thời lượng buổi tập (giờ)",
+    "calories_burned": "Calo tiêu hao",
+    "workout_type": "Loại hình tập",
+    "fat_percentage": "% mỡ cơ thể",
+    "water_intake_l": "Lượng nước (lít)",
+    "workout_frequency": "Tần suất (buổi/tuần)",
+    "experience_level": "Mức kinh nghiệm",
+    "bmi": "BMI",
+}
+
+
+class Visualizer:
+    """Tạo và lưu các hình (PNG) vào thư mục `figures_dir`."""
+
+    def __init__(self, figures_dir: str | Path = config.FIGURES_DIR, dpi: int = 120):
+        self.figures_dir = Path(figures_dir)
+        self.dpi = dpi
+        sns.set_theme(style="whitegrid", palette="deep")
+
+    def save(self, fig, name: str) -> Path:
+        self.figures_dir.mkdir(parents=True, exist_ok=True)
+        path = self.figures_dir / f"{name}.png"
+        fig.savefig(path, dpi=self.dpi, bbox_inches="tight")
+        return path
+
+    @staticmethod
+    def label(col: str) -> str:
+        return LABELS_VI.get(col, col)
+
+    # ------------------------------------------------------------------ EDA
+    def distributions(self, df: pd.DataFrame):
+        cols = [c for c in df.select_dtypes("number").columns]
+        n = len(cols)
+        ncols = 4
+        nrows = int(np.ceil(n / ncols))
+        fig, axes = plt.subplots(nrows, ncols, figsize=(16, 3.2 * nrows))
+        for ax, col in zip(axes.flat, cols):
+            sns.histplot(df[col], bins=30, kde=True, ax=ax, color="#4C72B0")
+            ax.set_title(self.label(col))
+            ax.set_xlabel("")
+        for ax in list(axes.flat)[n:]:
+            ax.axis("off")
+        fig.suptitle("Phân phối các biến số", fontsize=14, y=1.0)
+        fig.tight_layout()
+        return fig
+
+    def categorical_counts(self, df: pd.DataFrame):
+        cols = ["gender", "workout_type", "experience_level", "workout_frequency"]
+        fig, axes = plt.subplots(1, len(cols), figsize=(16, 3.6))
+        for ax, col in zip(axes, cols):
+            counts = df[col].value_counts().sort_index()
+            sns.barplot(x=counts.index.astype(str), y=counts.values, ax=ax, color="#55A868")
+            ax.set_title(self.label(col))
+            ax.set_ylabel("Số hội viên")
+            for i, v in enumerate(counts.values):
+                ax.text(i, v, str(v), ha="center", va="bottom", fontsize=9)
+        fig.tight_layout()
+        return fig
+
+    def correlation_heatmap(self, df: pd.DataFrame):
+        num = df.select_dtypes("number")
+        corr = num.corr()
+        fig, ax = plt.subplots(figsize=(11, 9))
+        mask = np.triu(np.ones_like(corr, dtype=bool), k=1)
+        sns.heatmap(corr, mask=mask, annot=True, fmt=".2f", cmap="RdBu_r", vmin=-1, vmax=1,
+                    square=True, cbar_kws={"shrink": 0.7}, ax=ax, annot_kws={"size": 8},
+                    xticklabels=[self.label(c) for c in corr.columns],
+                    yticklabels=[self.label(c) for c in corr.index])
+        ax.set_title("Ma trận tương quan Pearson")
+        fig.tight_layout()
+        return fig
+
+    def box_by_group(self, df: pd.DataFrame, group: str, value: str = config.TARGET_FAT):
+        fig, ax = plt.subplots(figsize=(7, 4.5))
+        order = sorted(df[group].unique())
+        sns.boxplot(data=df, x=group, y=value, order=order, ax=ax, hue=group, legend=False,
+                    palette="Set2")
+        means = df.groupby(group)[value].mean()
+        for i, g in enumerate(order):
+            ax.text(i, means[g], f"TB {means[g]:.1f}", ha="center", va="bottom", fontsize=9,
+                    fontweight="bold")
+        ax.set_xlabel(self.label(group))
+        ax.set_ylabel(self.label(value))
+        ax.set_title(f"{self.label(value)} theo {self.label(group).lower()}")
+        fig.tight_layout()
+        return fig
+
+    def crosstab_heatmap(self, df: pd.DataFrame, row: str = "experience_level",
+                         col: str = "workout_frequency"):
+        ct = pd.crosstab(df[row], df[col])
+        fig, ax = plt.subplots(figsize=(7, 4))
+        sns.heatmap(ct, annot=True, fmt="d", cmap="Blues", ax=ax)
+        ax.set_xlabel(self.label(col))
+        ax.set_ylabel(self.label(row))
+        ax.set_title(f"{self.label(row)} × {self.label(col)} (số hội viên)")
+        fig.tight_layout()
+        return fig
+
+    def calories_scatter(self, df: pd.DataFrame, r2: float | None = None):
+        x = df["session_duration_h"] * df["avg_bpm"]
+        fig, ax = plt.subplots(figsize=(7, 5))
+        sns.scatterplot(x=x, y=df["calories_burned"], hue=df["gender"], s=8, alpha=0.4,
+                        ax=ax, edgecolor=None)
+        ax.set_xlabel("Thời lượng (giờ) × Nhịp tim TB (bpm)")
+        ax.set_ylabel(self.label("calories_burned"))
+        title = "Calo gần như tất định theo thời lượng × nhịp tim"
+        if r2 is not None:
+            title += f"\n(R² hồi quy tuyến tính = {r2:.3f})"
+        ax.set_title(title)
+        fig.tight_layout()
+        return fig
+
+    def pairplot_key(self, df: pd.DataFrame, n: int = 1500):
+        cols = ["fat_percentage", "workout_frequency", "session_duration_h", "water_intake_l", "bmi"]
+        sample = df.sample(min(n, len(df)), random_state=config.RANDOM_STATE)
+        g = sns.pairplot(sample[cols + ["experience_level"]], hue="experience_level",
+                         palette="viridis", plot_kws={"s": 8, "alpha": 0.5}, corner=True)
+        g.figure.suptitle("Quan hệ giữa các biến chính (màu = mức kinh nghiệm)", y=1.01)
+        return g.figure
+
+    # ------------------------------------------------------------------ Kết quả mô hình
+    def model_comparison(self, results: pd.DataFrame, kind: str):
+        if kind == "regression":
+            metrics = [("mae", "MAE (thấp hơn tốt hơn)"), ("rmse", "RMSE (thấp hơn tốt hơn)"),
+                       ("r2", "R² (cao hơn tốt hơn)")]
+        else:
+            metrics = [("accuracy", "Accuracy"), ("f1_macro", "Macro-F1")]
+        fig, axes = plt.subplots(1, len(metrics), figsize=(5 * len(metrics), 4))
+        for ax, (m, title) in zip(np.atleast_1d(axes), metrics):
+            data = results.sort_values(f"cv_{m}_mean", ascending=(m in ("mae", "rmse")))
+            ax.barh(data["model"], data[f"cv_{m}_mean"], xerr=data[f"cv_{m}_std"],
+                    color="#4C72B0", capsize=3)
+            ax.invert_yaxis()
+            xmax = data[f"cv_{m}_mean"].max() * 1.15
+            for i, v in enumerate(data[f"cv_{m}_mean"]):
+                ax.text(xmax * 0.02, i, f"{v:.3f}", va="center", fontsize=9, color="white",
+                        fontweight="bold")
+            ax.set_title(title)
+            ax.set_xlim(0, xmax)
+        fig.suptitle("So sánh mô hình (5-fold CV trên tập train, mean ± std)", y=1.02)
+        fig.tight_layout()
+        return fig
+
+    def pred_vs_actual(self, y_true, y_pred, title: str = ""):
+        fig, ax = plt.subplots(figsize=(6, 6))
+        ax.scatter(y_true, y_pred, s=8, alpha=0.4)
+        lo, hi = float(min(np.min(y_true), np.min(y_pred))), float(max(np.max(y_true), np.max(y_pred)))
+        ax.plot([lo, hi], [lo, hi], "r--", lw=1, label="y = x")
+        ax.set_xlabel("% mỡ thực tế")
+        ax.set_ylabel("% mỡ dự đoán")
+        ax.set_title(title or "Dự đoán vs thực tế (tập test)")
+        ax.legend()
+        fig.tight_layout()
+        return fig
+
+    def residuals(self, y_true, y_pred, title: str = ""):
+        res = np.asarray(y_true) - np.asarray(y_pred)
+        fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
+        axes[0].scatter(y_pred, res, s=8, alpha=0.4)
+        axes[0].axhline(0, color="r", ls="--", lw=1)
+        axes[0].set_xlabel("% mỡ dự đoán")
+        axes[0].set_ylabel("Phần dư (thực tế − dự đoán)")
+        axes[0].set_title("Phần dư theo giá trị dự đoán")
+        sns.histplot(res, bins=40, kde=True, ax=axes[1])
+        axes[1].set_xlabel("Phần dư")
+        axes[1].set_title("Phân phối phần dư")
+        fig.suptitle(title or "Phân tích phần dư (tập test)", y=1.02)
+        fig.tight_layout()
+        return fig
+
+    def confusion_matrix(self, cm, labels, title: str = ""):
+        cm = np.asarray(cm)
+        pct = cm / cm.sum(axis=1, keepdims=True)
+        annot = np.array([[f"{c}\n({p:.0%})" for c, p in zip(r1, r2)] for r1, r2 in zip(cm, pct)])
+        fig, ax = plt.subplots(figsize=(5.5, 4.5))
+        sns.heatmap(cm, annot=annot, fmt="", cmap="Blues", xticklabels=labels, yticklabels=labels, ax=ax)
+        ax.set_xlabel("Mức dự đoán")
+        ax.set_ylabel("Mức thực tế")
+        ax.set_title(title or "Ma trận nhầm lẫn (tập test)")
+        fig.tight_layout()
+        return fig
+
+    def importance_bar(self, imp: pd.DataFrame, title: str, xlabel: str):
+        imp = imp.sort_values("importance_mean")
+        fig, ax = plt.subplots(figsize=(7, 0.4 * len(imp) + 1.2))
+        ax.barh([self.label(f) for f in imp["feature"]], imp["importance_mean"],
+                xerr=imp["importance_std"], color="#C44E52", capsize=3)
+        ax.set_xlabel(xlabel)
+        ax.set_title(title)
+        fig.tight_layout()
+        return fig
+
+    def shap_summary(self, values, X_t: pd.DataFrame, names: list[str], title: str,
+                     class_names: list[str] | None = None):
+        """Hồi quy: beeswarm. Phân loại nhiều lớp: cột chồng mean |SHAP| theo từng lớp."""
+        import shap
+
+        if values.ndim == 2:
+            shap.summary_plot(values, X_t, feature_names=[self.label(n) for n in names], show=False)
+        else:
+            per_class = [values[:, :, k] for k in range(values.shape[2])]
+            shap.summary_plot(per_class, X_t, feature_names=[self.label(n) for n in names],
+                              plot_type="bar", class_names=class_names, show=False)
+        fig = plt.gcf()
+        fig.suptitle(title, y=1.02)
+        return fig

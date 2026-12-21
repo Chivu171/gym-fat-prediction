@@ -11,7 +11,17 @@
       "test_coverage": 0.8848920863309353,
       "mean_width": 8.0214849641501,
       "runtime_s": 5.8
+    },
+    "segments": {
+      "k": 3,
+      "silhouette": 0.16405445397022514,
+      "names": [
+        "Tập chăm, buổi dài (uống nhiều nước)",
+        "Tập đều, mức vừa (BMI cao)",
+        "Tập đều, mức vừa (uống ít nước)"
+      ],
+      "runtime_s": 3.8
     }
   },
-  "runtime_s": 5.9
+  "runtime_s": 3.8
 }

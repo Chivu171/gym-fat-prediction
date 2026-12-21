@@ -47,6 +47,8 @@ class MemberPredictor:
         # Mô hình phụ do `python -m src.extend` tạo ra; không bắt buộc
         interval_path = self.models_dir / "fat_interval.joblib"
         self.interval_bundle = ModelTrainer.load(interval_path) if interval_path.exists() else None
+        segments_path = self.models_dir / "segments.joblib"
+        self.segments_bundle = ModelTrainer.load(segments_path) if segments_path.exists() else None
 
     @staticmethod
     def clamp(member: dict) -> tuple[dict, list[str]]:
@@ -85,6 +87,20 @@ class MemberPredictor:
             fat_lo=fat_lo,
             fat_hi=fat_hi,
         )
+
+    def predict_segment(self, member: dict) -> dict | None:
+        """Phân khúc của hội viên: {'segment', 'name', 'profile'}; None nếu chưa chạy `python -m src.extend`."""
+        if self.segments_bundle is None:
+            return None
+        member, _ = self.clamp(member)
+        seg = int(self.segments_bundle["segmenter"].predict(pd.DataFrame([member]))[0])
+        profile = self.segments_bundle["profile"]
+        row = profile[profile["segment"] == seg].iloc[0].to_dict()
+        return {"segment": seg, "name": row["name"], "profile": row}
+
+    @property
+    def segment_profiles(self) -> pd.DataFrame | None:
+        return None if self.segments_bundle is None else self.segments_bundle["profile"]
 
     @property
     def interval_method(self) -> str | None:

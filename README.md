@@ -108,6 +108,26 @@ Split conformal đạt đúng 90 % tổng thể nhưng phủ thiếu ở mức 1
 |---|---|
 | ![Độ phủ và độ rộng](reports/figures/fat_intervals_coverage.png) | ![Ví dụ khoảng dự đoán](reports/figures/fat_intervals_examples.png) |
 
+### Phân khúc hội viên
+
+Lệnh `python -m src.extend --only segments` (≈ 4 giây). KMeans trên 7 biến hành vi + cơ thể đã chuẩn hóa (tuổi, BMI, tần suất, thời lượng, nhịp tim TB, nhịp tim nghỉ, lượng nước), không dùng biến mục tiêu. Chi tiết ở mục 4.6 của [`report.md`](report.md).
+
+- **Chọn k** theo quy tắc đặt trước: argmax silhouette trong k = 3..6 → **k = 3** (silhouette 0.164; k = 2 cho 0.181 nhưng quá thô). Ổn định qua 5 seed: ARI 0.994.
+- **Trung thực:** silhouette ≈ 0.16 là cấu trúc cụm yếu; các phân khúc là cách chia hữu ích để mô tả, không phải "kiểu hội viên" tách biệt rõ.
+- **Tên tiếng Việt** sinh tất định từ z-score tâm cụm (mức hoạt động + đặc điểm phụ nổi bật).
+
+| Phân khúc | Tỉ lệ | Buổi/tuần × giờ | BMI | Nước | % mỡ TB | % mức 3 | % nữ |
+|---|---|---|---|---|---|---|---|
+| Tập chăm, buổi dài (uống nhiều nước) | 24 % | 4.41 × 1.69 | 24.5 | 3.13 | 16.8 | 81 % | 40 % |
+| Tập đều, mức vừa (BMI cao) | 24 % | 2.92 × 1.10 | 33.0 | 2.94 | 25.6 | 0 % | 11 % |
+| Tập đều, mức vừa (uống ít nước) | 52 % | 3.02 × 1.13 | 21.6 | 2.25 | 28.5 | 0 % | 68 % |
+
+Phân khúc "tập chăm" trùng 81 % với mức kinh nghiệm 3 dù mức kinh nghiệm không được dùng để phân cụm. Với k = 3 không có cụm nào đủ ít hoạt động để gọi là "người mới". App hiển thị phân khúc của hội viên đang nhập và bảng hồ sơ trong mục **"Phân khúc hội viên"**.
+
+| | |
+|---|---|
+| ![PCA 2D](reports/figures/segments_pca.png) | ![Hồ sơ phân khúc](reports/figures/segments_profile.png) |
+
 ### Hình minh họa
 
 | | |
@@ -117,7 +137,7 @@ Split conformal đạt đúng 90 % tổng thể nhưng phủ thiếu ở mức 1
 | ![SHAP % mỡ](reports/figures/fat_shap_summary.png) | ![Calo gần như tất định](reports/figures/eda_calories_vs_duration_bpm.png) |
 | ![Ma trận tương quan](reports/figures/eda_correlation_heatmap.png) | ![% mỡ theo loại hình tập](reports/figures/eda_fat_by_workout_type.png) |
 
-Đủ 22 hình nằm trong [`reports/figures/`](reports/figures/).
+Đủ 25 hình nằm trong [`reports/figures/`](reports/figures/).
 
 ## Cài đặt và chạy nhanh
 
@@ -138,7 +158,7 @@ Các lệnh khác:
 ```bash
 python -m src.train --fast --out-dir /tmp/thu_nhanh   # chạy thử nhanh (~25 giây), không ghi đè kết quả chính
 jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb   # chạy lại EDA
-pytest -q                            # 31 kiểm thử
+pytest -q                            # 35 kiểm thử
 ```
 
 ## Cấu trúc dự án
@@ -158,11 +178,12 @@ pytest -q                            # 31 kiểm thử
 │   ├── predictor.py            # MemberPredictor (dùng trong app)
 │   ├── audit.py                # LeakageAuditor (kiểm toán rò rỉ)
 │   ├── intervals.py            # FatIntervalModel (khoảng dự đoán conformal)
-│   ├── extend.py               # python -m src.extend [--fast] [--only audit intervals]
+│   ├── segmentation.py         # MemberSegmenter (phân khúc KMeans)
+│   ├── extend.py               # python -m src.extend [--fast] [--only audit intervals segments]
 │   └── train.py                # python -m src.train [--fast] [--task fat|exp|all]
 ├── models/                     # *.joblib sinh ra khi huấn luyện (không đưa lên git)
 ├── reports/
-│   ├── figures/                # 9 hình EDA + 9 hình kết quả + 4 hình mở rộng
+│   ├── figures/                # 9 hình EDA + 9 hình kết quả + 7 hình mở rộng
 │   └── results/                # Bảng CV, chỉ số test, best params, findings, importance
 ├── tests/                      # pytest
 ├── report.md                   # Báo cáo (tiếng Việt)
@@ -181,6 +202,7 @@ pytest -q                            # 31 kiểm thử
 | `Visualizer` | Vẽ các hình EDA và hình kết quả (dùng chung cho notebook và script) |
 | `LeakageAuditor` | Dựng nhóm "anh em" bằng KMeans, so sánh CV ngẫu nhiên với GroupKFold, đối chứng dương ×10 |
 | `FatIntervalModel` | Khoảng dự đoán 90 % cho % mỡ: split conformal và CQR, đánh giá độ phủ |
+| `MemberSegmenter` | Chọn k theo silhouette, KMeans, đặt tên phân khúc tiếng Việt, bảng hồ sơ, PCA 2D |
 | `MemberPredictor` | Nạp mô hình đã lưu, kẹp input vào miền dữ liệu, dự đoán cho một hội viên |
 
 ## Hạn chế

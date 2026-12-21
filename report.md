@@ -364,6 +364,48 @@ KMeans khôi phục gần đúng nhóm thật (ARI ≥ 0,97), và GroupKFold là
 
 **Thuật ngữ:** đây là **khoảng dự đoán** (prediction interval) cho giá trị của *một hội viên*, không phải khoảng tin cậy (confidence interval) cho giá trị trung bình.
 
+### 4.6. Phân khúc hội viên
+
+**Mục tiêu.** Ngoài hai bài toán có giám sát, phòng gym muốn chia hội viên thành vài nhóm dễ hiểu để chăm sóc khác nhau. Đây là bài toán **không giám sát**. Lệnh: `python -m src.extend --only segments` (≈ 4 giây). Kết quả: `segments_k_selection.csv`, `segments_profile.csv`, `segments_summary.json`.
+
+**Đặc trưng.** KMeans trên **7 biến hành vi + cơ thể đã chuẩn hóa**: tuổi, BMI, tần suất, thời lượng buổi tập, nhịp tim TB, nhịp tim nghỉ, lượng nước. Không đưa vào:
+- biến mục tiêu (% mỡ, mức kinh nghiệm), để chúng dùng được như cột *mô tả* phân khúc;
+- calo (biến suy diễn, mục 2.3);
+- giới tính và loại hình tập: one-hot trong KMeans chỉ tách theo giới tính một cách tầm thường. Tỉ lệ nữ và loại hình phổ biến được báo trong bảng hồ sơ.
+
+Dùng toàn bộ 9730 dòng: phân cụm không dùng nhãn nên không có rò rỉ, và không ảnh hưởng tới đánh giá ở mục 4.1–4.5.
+
+**Chọn k** (`segments_k_selection.png`). Quy tắc đặt trước: **k = argmax silhouette trong k ∈ {3, …, 6}** (Rousseeuw, 1987). Silhouette tính trên mẫu 4000 dòng (seed 42).
+
+| k | 2 | **3** | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|
+| Silhouette (7 biến) | 0,181 | **0,164** | 0,156 | 0,148 | 0,147 | 0,135 | 0,131 |
+| Silhouette (chỉ 3 biến hành vi) | 0,375 | 0,332 | 0,336 | 0,336 | 0,318 | 0,337 | 0,343 |
+
+- k = 2 có silhouette cao nhất nhưng bị loại trước vì hai nhóm là quá thô để dùng trong phòng gym. Đường elbow không có khuỷu rõ.
+- Tập "chỉ hành vi" có silhouette cao hơn chỉ vì tần suất chỉ nhận 4 giá trị rời rạc, nên cụm chỉ là các lát cắt theo tần suất; vì vậy không dùng.
+- **Trung thực:** silhouette ≈ 0,16 nghĩa là **cấu trúc cụm tự nhiên yếu** (dữ liệu tổng hợp gần phân phối đều). Các phân khúc là một cách chia *hữu ích để mô tả*, không phải các "kiểu hội viên" tách biệt rõ.
+- **Độ ổn định:** chạy lại KMeans với 5 seed khác nhau, ARI trung bình giữa các cặp là **0,994** (thấp nhất 0,989): lời giải với k = 3 gần như không phụ thuộc khởi tạo.
+
+**Đặt tên tiếng Việt** — luật tất định trên z-score của tâm cụm (`segments_profile.png`):
+- Mức hoạt động = TB(z tần suất, z thời lượng): ≤ −0,5 → "Người mới, ít tập"; ≥ 0,5 → "Tập chăm, buổi dài"; còn lại → "Tập đều, mức vừa".
+- Thêm đặc điểm phụ có |z| lớn nhất (≥ 0,5) trong tuổi, BMI, nước, nhịp tim TB, nhịp tim nghỉ, ví dụ "BMI cao", "uống ít nước". Nếu trùng tên thì thêm đặc điểm tiếp theo, cuối cùng mới đánh số nhóm.
+- Ngưỡng tuyệt đối (thay vì xếp hạng) để không gọi một cụm là "người mới" chỉ vì nó kém hoạt động hơn cụm khác một chút. Với k = 3, **không có cụm nào đủ ít hoạt động để gọi là "người mới"**: hai cụm còn lại có mức hoạt động gần như nhau (z ≈ −0,4) và khác nhau chủ yếu ở BMI và lượng nước.
+
+**Bảng hồ sơ phân khúc** (`segments_profile.csv`, `segments_pca.png`; PCA 2D giải thích 26 % + 16 % phương sai):
+
+| Phân khúc | Tỉ lệ | Buổi/tuần | Giờ/buổi | BMI | Nước (lít) | % mỡ TB | Mức 1 / 2 / 3 | % nữ |
+|---|---|---|---|---|---|---|---|---|
+| Tập chăm, buổi dài (uống nhiều nước) | 24,4 % | 4,41 | 1,69 | 24,5 | 3,13 | 16,8 | 1 % / 18 % / 81 % | 40 % |
+| Tập đều, mức vừa (BMI cao) | 23,6 % | 2,92 | 1,10 | 33,0 | 2,94 | 25,6 | 52 % / 48 % / 0 % | 11 % |
+| Tập đều, mức vừa (uống ít nước) | 52,0 % | 3,02 | 1,13 | 21,6 | 2,25 | 28,5 | 49 % / 51 % / 0 % | 68 % |
+
+**Nhận xét:**
+- Phân khúc "tập chăm" gần trùng với mức kinh nghiệm 3 (81 %) và có % mỡ thấp nhất (16,8 %), dù mức kinh nghiệm và % mỡ **không** được dùng để phân cụm. Đây là kiểm tra chéo tốt: cấu trúc hành vi khớp với luật sinh dữ liệu.
+- Hai phân khúc "tập đều" khác nhau ở BMI và giới tính: nhóm BMI cao chủ yếu là nam (89 %) và lại có % mỡ *thấp hơn* nhóm BMI thấp (25,6 so với 28,5). Điều này phản ánh hiệu ứng giới tính trong dữ liệu tổng hợp (mục 2.3), không phải quan hệ sinh lý.
+- Loại hình tập phổ biến nhất mỗi phân khúc (`top_workout_type`) không có ý nghĩa, vì loại hình tập không mang tín hiệu (mục 2.3).
+- App gán hội viên mới vào phân khúc bằng cùng pipeline `StandardScaler + KMeans` (lưu ở `models/segments.joblib`). Ví dụ hội viên mặc định (mục 5.3) thuộc "Tập đều, mức vừa (uống ít nước)".
+
 ---
 
 ## 5. Chức năng hệ thống
@@ -395,7 +437,7 @@ Chạy sau `python -m src.train` (cần `models/fat_best.joblib` và `models/exp
 | Tùy chọn | Ý nghĩa |
 |---|---|
 | (không có) | Chạy mọi bước mở rộng |
-| `--only audit intervals` | Chỉ chạy một hoặc vài bước |
+| `--only audit intervals segments` | Chỉ chạy một hoặc vài bước |
 | `--fast` | Ít độ mịn nhóm hơn (dùng trong kiểm thử) |
 | `--sample N` | Dùng N dòng ngẫu nhiên (phải khớp với lần chạy `src.train`) |
 | `--out-dir DIR` | Đọc mô hình và ghi kết quả dưới DIR |
@@ -403,6 +445,7 @@ Chạy sau `python -m src.train` (cần `models/fat_best.joblib` và `models/exp
 Kết quả đầu ra:
 - Mục 4.4 (kiểm toán rò rỉ): `audit_group_cv.csv`, `audit_summary.json`; hình `audit_group_cv.png`, `audit_positive_control.png`.
 - Mục 4.5 (khoảng dự đoán): `fat_intervals.json`, `fat_intervals_by_group.csv`; hình `fat_intervals_coverage.png`, `fat_intervals_examples.png`; mô hình `models/fat_interval.joblib` cho app.
+- Mục 4.6 (phân khúc): `segments_k_selection.csv`, `segments_profile.csv`, `segments_summary.json`; hình `segments_k_selection.png`, `segments_pca.png`, `segments_profile.png`; mô hình `models/segments.joblib` cho app.
 - `extend_summary.json`: kết luận và thời gian chạy từng bước.
 
 ### 5.2. Notebook EDA — `notebooks/01_eda.ipynb`
@@ -419,15 +462,17 @@ Notebook trình bày 9 mục phân tích (mục 2.3) và lưu 9 hình `eda_*.png
   - % mỡ dự đoán kèm **khoảng dự đoán 90 %** (CQR, mục 4.5). Nếu chưa chạy `python -m src.extend`, app quay về hiển thị "± MAE tập test" và nhắc chạy lệnh này bằng một thông báo `st.info` (không phải lỗi).
   - Mức kinh nghiệm 1–3 kèm mô tả ngắn và **biểu đồ xác suất từng mức**.
   - BMI tự tính.
+  - Mục **"Phân khúc hội viên"**: tên phân khúc của hội viên kèm hồ sơ trung bình, và bảng hồ sơ mọi phân khúc trong một expander (mục 4.6).
 - **An toàn:**
   - Luôn hiển thị cảnh báo rằng dữ liệu là tổng hợp và kết quả không phải tư vấn y tế.
   - Ghi chú nếu % mỡ dự đoán rơi ra ngoài 10–35 %.
   - Nếu chưa có mô hình, app hiện thông báo lỗi kèm lệnh `python -m src.train` thay vì bị crash.
-- **Ví dụ:** nam, 30 tuổi, 70 kg, 1,70 m, Cardio, 3 buổi/tuần × 1,25 giờ, nhịp tim TB 145 → **% mỡ ≈ 25,1 %, khoảng dự đoán 90 %: 20,6–29,6 %**, **mức 2** (xác suất 65 %), BMI 24,2.
+  - Nếu chưa chạy `python -m src.extend`, các mục mở rộng được ẩn và app hiện một thông báo `st.info` nhắc lệnh này.
+- **Ví dụ:** nam, 30 tuổi, 70 kg, 1,70 m, Cardio, 3 buổi/tuần × 1,25 giờ, nhịp tim TB 145 → **% mỡ ≈ 25,1 %, khoảng dự đoán 90 %: 20,6–29,6 %**, **mức 2** (xác suất 65 %), BMI 24,2, phân khúc "Tập đều, mức vừa (uống ít nước)".
 
 ### 5.4. Kiểm thử — `pytest -q`
 
-Có 31 kiểm thử, tất cả đều đạt:
+Có 35 kiểm thử, tất cả đều đạt:
 - Lược đồ và phép chia dữ liệu.
 - Cách tính BMI.
 - Bảo đảm biến mục tiêu và calo không lọt vào đặc trưng.
@@ -435,6 +480,7 @@ Có 31 kiểm thử, tất cả đều đạt:
 - `MemberPredictor`: dự đoán, kẹp giá trị, báo lỗi khi thiếu input hoặc thiếu mô hình, và dự đoán đúng luật (5 buổi × 1,8 giờ → mức 3; 2 buổi × 0,6 giờ → mức 1).
 - App Streamlit qua `AppTest`: hiển thị dự đoán, cập nhật khi đổi input, báo lỗi khi thiếu mô hình.
 - Khoảng dự đoán (`test_intervals.py`): công thức lượng tử conformal, CI Wilson, độ phủ ≥ 0,80 trên lần chạy nhanh, dự đoán điểm nằm trong khoảng, predictor vẫn chạy khi thiếu mô hình khoảng; app hiển thị "Khoảng dự đoán 90 %".
+- Phân khúc (`test_segmentation.py`): luật đặt tên (theo mức hoạt động, đặc điểm phụ, không trùng tên), k trong 3..6 và có silhouette lớn nhất trong miền, tỉ lệ các phân khúc cộng lại bằng 1, `predict_segment`; app hiển thị mục "Phân khúc hội viên".
 - Kiểm toán rò rỉ (`test_audit.py`): nhóm nằm gọn trong một ô Giới tính × Loại hình, quy tắc kết luận, đối chứng dương phát hiện được rò rỉ, và đầu ra của `src.extend --fast`.
 
 ---
@@ -452,6 +498,7 @@ src/
 ├── predictor.py      MemberPredictor, Prediction
 ├── audit.py          LeakageAuditor (mục 4.4)
 ├── intervals.py      FatIntervalModel, conformal_quantile, wilson_ci (mục 4.5)
+├── segmentation.py   MemberSegmenter (mục 4.6)
 ├── extend.py         python -m src.extend: các bước mở rộng
 └── train.py          train_task(), compute_findings(), run(), main()
 app.py                giao diện Streamlit (chỉ UI, logic nằm ở MemberPredictor)
@@ -483,6 +530,7 @@ app.py                giao diện Streamlit (chỉ UI, logic nằm ở MemberPre
 | | `model_comparison`, `pred_vs_actual`, `residuals`, `confusion_matrix`, `importance_bar`, `shap_summary` | Hình kết quả |
 | | `audit_group_cv`, `audit_positive_control` | Hình kiểm toán rò rỉ (mục 4.4) |
 | | `interval_coverage`, `interval_examples` | Hình khoảng dự đoán (mục 4.5) |
+| | `segments_k_selection`, `segments_pca`, `segments_profile` | Hình phân khúc (mục 4.6) |
 | | `save(fig, name)` | Lưu PNG vào `reports/figures/` |
 | **LeakageAuditor** | `build_groups(df, n_groups)` | KMeans trong từng ô Giới tính × Loại hình tập; tổng ≈ `n_groups` nhóm "anh em" |
 | | `key_group_stats(df)`, `nn_stats(df)` | Nhóm theo khóa trùng khớp; đường cong khoảng cách láng giềng thứ k |
@@ -491,8 +539,12 @@ app.py                giao diện Streamlit (chỉ UI, logic nằm ở MemberPre
 | **FatIntervalModel** | `fit(X, y, point_pipeline)` | Fit RF (split) và hai GBR lượng tử (CQR) trên train-proper, tính q̂ trên calibration, chọn phương pháp cho app theo quy tắc chỉ dùng train |
 | | `raw_interval(X, method)`, `predict_interval(X, point)` | Khoảng có bảo đảm; khoảng hiển thị quanh dự đoán điểm của mô hình chính |
 | | `evaluate(X, y, point, groups)` | Độ phủ (CI Wilson), độ rộng, theo mức và giới tính |
+| **MemberSegmenter** | `select_k(df)` | Silhouette + inertia cho k = 2..8; chọn k = argmax silhouette trong 3..6 |
+| | `fit(df)`, `name_segments(centers_z)` | StandardScaler + KMeans; tên tiếng Việt tất định từ z-score tâm cụm |
+| | `stability(df)`, `profile(df)`, `pca_2d(df)` | ARI giữa các seed; bảng hồ sơ; chiếu PCA 2D |
 | **MemberPredictor** | `__init__(models_dir)` | Nạp hai pipeline. Báo `FileNotFoundError` rõ ràng nếu thiếu |
 | | `clamp(member)` | Kẹp input vào miền dữ liệu huấn luyện |
+| | `predict_segment(member)` | Phân khúc của hội viên và hồ sơ của phân khúc đó (`None` nếu chưa chạy `src.extend`) |
 | | `predict(member)` | Trả về `Prediction`: % mỡ, MAE, cờ ngoài miền, mức, xác suất, BMI, khoảng dự đoán (`fat_lo`, `fat_hi`; `None` nếu chưa chạy `src.extend`) |
 
 **Quy ước:**
@@ -523,7 +575,7 @@ app.py                giao diện Streamlit (chỉ UI, logic nằm ở MemberPre
 
 ### 8.1. Kết quả đạt được
 
-- Xây dựng hoàn chỉnh quy trình khoa học dữ liệu, có thể tái lập bằng một lệnh, kèm 31 kiểm thử tự động.
+- Xây dựng hoàn chỉnh quy trình khoa học dữ liệu, có thể tái lập bằng một lệnh, kèm 35 kiểm thử tự động.
 - **% mỡ cơ thể:** RandomForest đạt **MAE 2,31 điểm %, R² 0,816** trên tập test. Mô hình vượt xa hồi quy tuyến tính (R² 0,60), và tái lập được baseline của đề bài mà không cần calo hay mức kinh nghiệm.
 - **Mức kinh nghiệm:** XGBoost đạt **accuracy 0,906, macro-F1 0,921**. Mọi lỗi đều nằm giữa mức 1 và 2, và mức 3 được phân loại đúng hoàn toàn.
 - Các phát hiện về dữ liệu:
@@ -534,17 +586,20 @@ app.py                giao diện Streamlit (chỉ UI, logic nằm ở MemberPre
 - Ứng dụng Streamlit dễ dùng, có giới hạn input và cảnh báo phù hợp.
 - **Kiểm toán rò rỉ (mục 4.4):** GroupKFold theo nhóm láng giềng không làm giảm điểm (MAE 2,303 → 2,308; macro-F1 0,928 → 0,927), trong khi đối chứng dương ×10 cho chênh lệch +0,62 MAE. Nghi vấn rò rỉ không được xác nhận.
 - **Khoảng dự đoán 90 % (mục 4.5):** so sánh split conformal (độ phủ test 0,901, rộng 8,70) với CQR (0,885, rộng TB 8,02 và thích nghi: 4,3 điểm ở mức 3). App hiển thị khoảng CQR, chọn bằng quy tắc chỉ dùng dữ liệu train.
+- **Phân khúc hội viên (mục 4.6):** KMeans k = 3 (chọn theo silhouette trong 3..6, ổn định ARI 0,994), tên tiếng Việt sinh tự động; phân khúc "tập chăm" trùng 81 % với mức 3 dù không dùng nhãn. Silhouette 0,164 cho thấy cấu trúc cụm yếu, và báo cáo nêu rõ điều này.
 
 ### 8.2. Hạn chế
 
 - Dữ liệu tổng hợp, nên **mô hình không áp dụng được cho người thật**. Các quan hệ như "% mỡ giảm khi cân nặng tăng" trái với sinh lý học.
 - Kiểm toán ở mục 4.4 không phát hiện điểm số bị thổi phồng do dữ liệu tăng cường, nhưng không có file gốc nên chỉ kết luận được "không phát hiện", chưa chứng minh được "không có".
 - Bài toán phân loại phần lớn chỉ học lại luật sinh dữ liệu.
+- Phân khúc hội viên có cấu trúc cụm yếu (silhouette ≈ 0,16) và chỉ thử KMeans.
 
 ### 8.3. Hướng phát triển
 
 - Thu thập dữ liệu thật, có % mỡ đo bằng thiết bị chuẩn.
 - Lấy bộ dữ liệu gốc 973 dòng để ghép mỗi dòng với dòng gốc của nó, rồi lặp lại kiểm toán ở mục 4.4 với nhóm thật.
+- Phân khúc: thử GMM/DBSCAN hoặc phân cụm có cả biến phân loại (k-prototypes).
 - Xem mức kinh nghiệm như bài toán **thứ bậc** (ordinal regression) thay vì đa lớp thông thường.
 - Khoảng dự đoán: conformal theo nhóm (Mondrian) để sửa độ phủ thiếu của CQR ở mức 3; CV+/jackknife+ để không phải tách riêng tập calibration; tinh chỉnh mô hình lượng tử.
 
@@ -565,3 +620,4 @@ app.py                giao diện Streamlit (chỉ UI, logic nằm ở MemberPre
 11. Roberts, D. R. et al. (2017). *Cross-validation strategies for data with temporal, spatial, hierarchical, or phylogenetic structure*. Ecography 40(8), 913–929.
 12. Lei, J., G'Sell, M., Rinaldo, A., Tibshirani, R. J., Wasserman, L. (2018). *Distribution-Free Predictive Inference for Regression*. JASA 113(523), 1094–1111.
 13. Romano, Y., Patterson, E., Candès, E. (2019). *Conformalized Quantile Regression*. NeurIPS 2019.
+14. Rousseeuw, P. J. (1987). *Silhouettes: a graphical aid to the interpretation and validation of cluster analysis*. Journal of Computational and Applied Mathematics 20, 53–65.

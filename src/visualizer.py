@@ -318,3 +318,61 @@ class Visualizer:
         ax.legend(fontsize=8, loc="upper left")
         fig.tight_layout()
         return fig
+
+    # ------------------------------------------------------------------ Mở rộng: phân khúc hội viên
+    def segments_k_selection(self, table: pd.DataFrame):
+        """Silhouette và inertia (elbow) theo k; đánh dấu miền k cho phép và k được chọn."""
+        fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+        allowed = table[table["allowed"]]
+        axes[0].axvspan(allowed["k"].min() - 0.5, allowed["k"].max() + 0.5, color="#55A868", alpha=0.12,
+                        label="Miền k cho phép")
+        axes[0].plot(table["k"], table["silhouette"], "o-", color="#4C72B0", label="Hành vi + cơ thể (7 biến)")
+        axes[0].plot(table["k"], table["silhouette_behaviour_only"], "s--", color="#8C8C8C",
+                     label="Chỉ hành vi (3 biến) — để so sánh")
+        chosen = table[table["chosen"]].iloc[0]
+        axes[0].scatter([chosen["k"]], [chosen["silhouette"]], s=150, facecolors="none", edgecolors="red",
+                        lw=2, zorder=5, label=f"k được chọn = {int(chosen['k'])}")
+        axes[0].set_xlabel("k")
+        axes[0].set_ylabel("Silhouette")
+        axes[0].set_title("Silhouette theo k")
+        axes[0].legend(fontsize=8)
+        axes[1].plot(table["k"], table["inertia"], "o-", color="#C44E52")
+        axes[1].axvline(chosen["k"], color="red", ls="--", lw=1)
+        axes[1].set_xlabel("k")
+        axes[1].set_ylabel("Inertia (tổng bình phương trong cụm)")
+        axes[1].set_title("Phương pháp elbow")
+        fig.suptitle("Chọn số phân khúc k cho KMeans", y=1.02)
+        fig.tight_layout()
+        return fig
+
+    def segments_pca(self, coords: np.ndarray, labels: np.ndarray, centers: np.ndarray, names: list[str],
+                     explained: np.ndarray, n: int = 3000):
+        """Hội viên chiếu lên 2 thành phần chính, tô màu theo phân khúc, kèm tâm cụm."""
+        rng = np.random.default_rng(config.RANDOM_STATE)
+        idx = rng.choice(len(coords), min(n, len(coords)), replace=False)
+        palette = sns.color_palette("deep", len(names))
+        fig, ax = plt.subplots(figsize=(8, 6))
+        for s, name in enumerate(names):
+            m = labels[idx] == s
+            ax.scatter(coords[idx][m, 0], coords[idx][m, 1], s=6, alpha=0.35, color=palette[s],
+                       label=f"{name} ({(labels == s).mean():.0%})")
+            ax.scatter(*centers[s], s=220, marker="X", color=palette[s], edgecolors="black", lw=1.2, zorder=5)
+        ax.set_xlabel(f"PC1 ({explained[0]:.0%} phương sai)")
+        ax.set_ylabel(f"PC2 ({explained[1]:.0%} phương sai)")
+        ax.set_title("Phân khúc hội viên trên mặt phẳng PCA 2D (X = tâm cụm)")
+        ax.legend(fontsize=8, markerscale=3, loc="best")
+        fig.tight_layout()
+        return fig
+
+    def segments_profile(self, centers_z: pd.DataFrame, names: list[str]):
+        """Heatmap z-score của tâm từng phân khúc."""
+        data = centers_z.copy()
+        data.index = names
+        data.columns = [self.label(c) for c in data.columns]
+        fig, ax = plt.subplots(figsize=(10, 0.7 * len(names) + 1.8))
+        sns.heatmap(data, annot=True, fmt=".2f", cmap="RdBu_r", center=0, vmin=-1.5, vmax=1.5, ax=ax,
+                    cbar_kws={"label": "z-score so với toàn bộ hội viên"})
+        ax.set_title("Hồ sơ phân khúc: tâm cụm (z-score)")
+        plt.setp(ax.get_xticklabels(), rotation=30, ha="right")
+        fig.tight_layout()
+        return fig

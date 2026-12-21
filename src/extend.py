@@ -1,9 +1,10 @@
-"""Script mở rộng: python -m src.extend [--fast] [--sample N] [--out-dir DIR] [--only audit intervals]
+"""Script mở rộng: python -m src.extend [--fast] [--sample N] [--out-dir DIR] [--only audit intervals segments]
 
 Cần các mô hình đã chọn do `python -m src.train` tạo ra (models/fat_best.joblib, models/exp_best.joblib).
 Các bước:
 - audit: kiểm toán rò rỉ do dữ liệu tăng cường (KFold vs GroupKFold theo nhóm láng giềng, đối chứng dương).
 - intervals: khoảng dự đoán 90 % cho % mỡ (split conformal và CQR), lưu models/fat_interval.joblib cho app.
+- segments: phân khúc hội viên bằng KMeans (chọn k theo silhouette), PCA 2D, bảng hồ sơ; lưu models/segments.joblib.
 Kết quả ghi vào reports/results, hình vào reports/figures; thời gian chạy từng bước vào extend_summary.json.
 """
 
@@ -25,10 +26,11 @@ from .data_loader import DataLoader  # noqa: E402
 from .intervals import METHOD_LABELS, FatIntervalModel  # noqa: E402
 from .model_trainer import ModelTrainer  # noqa: E402
 from .preprocessor import Preprocessor  # noqa: E402
+from .segmentation import SEGMENT_FEATURES, MemberSegmenter  # noqa: E402
 from .train import _dump_json  # noqa: E402
 from .visualizer import Visualizer  # noqa: E402
 
-STEPS = ("audit", "intervals")
+STEPS = ("audit", "intervals", "segments")
 
 
 def _load_bundles(models_dir: Path) -> dict:
@@ -156,7 +158,46 @@ def step_intervals(ctx: dict, log=print) -> dict:
     return {"app_method": model.app_method_, "test_coverage": app["coverage"], "mean_width": app["mean_width"]}
 
 
-STEP_FUNCS = {"audit": step_audit, "intervals": step_intervals}
+def step_segments(ctx: dict, log=print) -> dict:
+    """Mục 3: phân cụm không giám sát trên toàn bộ dữ liệu (không dùng biến mục tiêu nên không có rò rỉ)."""
+    df = ctx["df"]
+    seg = MemberSegmenter(n_init=3 if ctx["fast"] else 10)
+    k_table = seg.select_k(df)
+    k_table.to_csv(ctx["dirs"]["results"] / "segments_k_selection.csv", index=False)
+    seg.fit(df)
+    stability = seg.stability(df)
+    profile = seg.profile(df)
+    profile.to_csv(ctx["dirs"]["results"] / "segments_profile.csv", index=False)
+    chosen = k_table[k_table["chosen"]].iloc[0]
+    log(f"[segments] k={seg.k_} silhouette={chosen['silhouette']:.3f} ARI={stability['ari_mean']:.3f} "
+        f"names={seg.names_}")
+    ModelTrainer.save({"segmenter": seg, "profile": profile}, ctx["dirs"]["models"] / "segments.joblib")
+    _dump_json({
+        "features": SEGMENT_FEATURES,
+        "k_rule": f"argmax silhouette trong k ∈ {seg.k_allowed}",
+        "k": seg.k_,
+        "silhouette": float(chosen["silhouette"]),
+        "silhouette_k2": float(k_table.loc[k_table["k"] == 2, "silhouette"].iloc[0]),
+        "stability": stability,
+        "names": seg.names_,
+        "centers_z": seg.centers_z_.round(3).to_dict(orient="index"),
+    }, ctx["dirs"]["results"] / "segments_summary.json")
+
+    viz = ctx["viz"]
+    fig = viz.segments_k_selection(k_table)
+    viz.save(fig, "segments_k_selection")
+    plt.close(fig)
+    coords, centers, var = seg.pca_2d(df)
+    fig = viz.segments_pca(coords, seg.labels_, centers, seg.names_, var)
+    viz.save(fig, "segments_pca")
+    plt.close(fig)
+    fig = viz.segments_profile(seg.centers_z_, seg.names_)
+    viz.save(fig, "segments_profile")
+    plt.close(fig)
+    return {"k": seg.k_, "silhouette": float(chosen["silhouette"]), "names": seg.names_}
+
+
+STEP_FUNCS = {"audit": step_audit, "intervals": step_intervals, "segments": step_segments}
 
 
 def run(fast: bool = False, sample: int | None = None, out_dir: str | Path | None = None,

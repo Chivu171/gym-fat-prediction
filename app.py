@@ -96,8 +96,36 @@ proba = pd.DataFrame({"Mức": [f"Mức {k}" for k in pred.probabilities],
                       "Xác suất": list(pred.probabilities.values())}).set_index("Mức")
 st.bar_chart(proba, horizontal=True)
 
-if pred.fat_lo is None:
-    st.info("Chưa có các phân tích mở rộng (khoảng dự đoán, …). Chạy `python -m src.extend` rồi tải lại trang.")
+segment = predictor.predict_segment(member)
+if segment is not None:
+    st.subheader("Phân khúc hội viên")
+    sp = segment["profile"]
+    st.markdown(
+        f"Hội viên này thuộc phân khúc **{segment['name']}** ({sp['share']:.0%} hội viên). "
+        f"Trung bình phân khúc: {sp['workout_frequency']:.1f} buổi/tuần × {sp['session_duration_h']:.2f} giờ, "
+        f"BMI {sp['bmi']:.1f}, nước {sp['water_intake_l']:.1f} lít/ngày, % mỡ {sp['fat_percentage_mean']:.1f} %."
+    )
+    with st.expander("Hồ sơ các phân khúc (KMeans, xem report.md mục 4.6)"):
+        prof = predictor.segment_profiles
+        table = pd.DataFrame({
+            "Phân khúc": prof["name"],
+            "Tỉ lệ": prof["share"].map("{:.0%}".format),
+            "Tuổi TB": prof["age"].round(1),
+            "BMI TB": prof["bmi"].round(1),
+            "Buổi/tuần": prof["workout_frequency"].round(2),
+            "Giờ/buổi": prof["session_duration_h"].round(2),
+            "Nước (lít)": prof["water_intake_l"].round(2),
+            "% mỡ TB": prof["fat_percentage_mean"].round(1),
+            "% mức 3": prof["level_3_share"].map("{:.0%}".format),
+            "% nữ": prof["female_share"].map("{:.0%}".format),
+        }).set_index("Phân khúc")
+        st.dataframe(table)
+        st.caption("Silhouette thấp (≈ 0,16): đây là cách chia hữu ích để mô tả, không phải các 'kiểu hội viên' "
+                   "tách biệt rõ trong dữ liệu.")
+
+if pred.fat_lo is None or segment is None:
+    st.info("Chưa có đủ các phân tích mở rộng (khoảng dự đoán, phân khúc, …). "
+            "Chạy `python -m src.extend` rồi tải lại trang.")
 
 with st.expander("Về mô hình"):
     names = predictor.model_names

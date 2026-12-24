@@ -190,3 +190,35 @@ with st.expander("Về mô hình"):
                      "không phải khoảng tin cậy của giá trị trung bình.")
     notes.append("Mã nguồn và báo cáo đầy đủ: xem `README.md` và `report.md`.")
     st.markdown("\n".join(f"- {n}" for n in notes))
+
+with st.expander("Phân tích thêm cho hội viên này (what-if & đối chiếu luật đơn giản)"):
+    from src.baselines import LevelRuleClassifier
+    from src.preprocessor import Preprocessor
+
+    clamped_member, _ = predictor.clamp(member)
+    durations = [round(0.5 + 0.05 * i, 2) for i in range(31)]
+    sweep_df = pd.DataFrame([{**clamped_member, "session_duration_h": d} for d in durations])
+    sweep_X = Preprocessor().transform_inputs(sweep_df)
+    sweep_fat = predictor.fat_bundle["pipeline"].predict(sweep_X)
+
+    st.markdown(
+        "**Ảnh hưởng của thời lượng buổi tập (giữ nguyên các thông số khác):** "
+        "trong dữ liệu này, ngưỡng **1,5 giờ** tách hai dải % mỡ rõ rệt."
+    )
+    chart_df = pd.DataFrame({"Thời lượng (giờ)": durations, "% mỡ dự đoán (%)": sweep_fat}).set_index(
+        "Thời lượng (giờ)"
+    )
+    st.line_chart(chart_df)
+
+    rule_level = int(LevelRuleClassifier().predict(pd.DataFrame([clamped_member]))[0])
+    match_text = "trùng" if rule_level == pred.experience_level else "khác"
+    st.markdown(
+        f"**Đối chiếu luật if-else (xếp mức):** luật 4 dòng cho **Mức {rule_level}** "
+        f"({match_text} với mô hình chính: Mức {pred.experience_level})."
+    )
+    if clamped_member["resting_bpm"] >= clamped_member["avg_bpm"]:
+        st.markdown(
+            f"**Lưu ý nhịp tim:** nhịp tim nghỉ ({clamped_member['resting_bpm']} bpm) "
+            f"≥ nhịp tim trung bình khi tập ({clamped_member['avg_bpm']} bpm)."
+        )
+

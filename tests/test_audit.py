@@ -1,12 +1,12 @@
-"""Kiểm thử mục 1: kiểm toán rò rỉ do dữ liệu tăng cường."""
+"""Kiểm thử kiểm toán rò rỉ: CV theo nhóm láng giềng và đối chứng dương."""
 
 import json
 
 import numpy as np
-from sklearn.ensemble import RandomForestRegressor
 from sklearn.pipeline import Pipeline
 
 from src.audit import LeakageAuditor
+from src.forest import IntegerForestRegressor
 from src.preprocessor import Preprocessor
 
 
@@ -28,7 +28,7 @@ def test_key_group_stats(df):
 def test_positive_control_detects_leakage(df):
     """Trên bản sao ×10 nhân tạo, GroupKFold phải cho MAE cao hơn KFold rõ rệt."""
     pipe = Pipeline([("prep", Preprocessor().build_transformer()),
-                     ("model", RandomForestRegressor(n_estimators=30, random_state=42, n_jobs=1))])
+                     ("model", IntegerForestRegressor(n_estimators=30, random_state=42, n_jobs=1))])
     out = LeakageAuditor().positive_control(df, pipe, n_originals=60, noise_levels=(0.05,))
     assert out[0]["n_rows"] == 600
     assert out[0]["mae_grouped_true"] > out[0]["mae_random"] + 0.2

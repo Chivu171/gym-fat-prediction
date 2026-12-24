@@ -2,26 +2,30 @@
   "fast": false,
   "sample": null,
   "steps": {
+    "baselines": {
+      "fat_lookup_test_mae": 2.331727,
+      "exp_rule_test_f1_macro": 0.921547
+    },
+    "origin": {
+      "conclusion": "dòng sinh thêm không phải bản sao có nhiễu nhỏ của dòng gốc",
+      "cv_original_only_mae": 2.356719
+    },
     "audit": {
-      "conclusion": "không phát hiện rò rỉ: điểm không giảm khi CV theo nhóm, trong khi đối chứng dương cho thấy quy trình phát hiện được rò rỉ khi có",
-      "runtime_s": 31.0
+      "conclusion": "không phát hiện rò rỉ: điểm không giảm khi CV theo nhóm, trong khi đối chứng dương cho thấy quy trình phát hiện được rò rỉ khi có"
     },
     "intervals": {
       "app_method": "cqr",
-      "test_coverage": 0.8848920863309353,
-      "mean_width": 8.0214849641501,
-      "runtime_s": 5.8
+      "test_coverage": 0.884892,
+      "mean_width": 8.021485
     },
     "segments": {
       "k": 3,
-      "silhouette": 0.16405445397022514,
+      "silhouette": 0.164054,
       "names": [
         "Tập chăm, buổi dài (uống nhiều nước)",
         "Tập đều, mức vừa (BMI cao)",
         "Tập đều, mức vừa (uống ít nước)"
-      ],
-      "runtime_s": 3.8
+      ]
     }
-  },
-  "runtime_s": 3.8
+  }
 }

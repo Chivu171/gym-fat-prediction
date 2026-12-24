@@ -1,9 +1,10 @@
-"""LeakageAuditor: kiểm toán rò rỉ do dữ liệu tăng cường (các dòng "anh em" gần trùng nằm ở cả train lẫn validation).
+"""LeakageAuditor: 8757 dòng sinh thêm có làm điểm số cao giả không?
 
-Ý tưởng: nếu 9730 dòng là ~973 dòng gốc nhân ×10 kèm nhiễu nhỏ, thì KFold ngẫu nhiên đặt các bản sao của
-cùng một dòng gốc vào cả train và validation, làm điểm CV bị thổi phồng. Ta dựng các nhóm "anh em" bằng
-KMeans trong từng ô Gender × Workout_Type rồi so sánh KFold với GroupKFold theo các nhóm đó. Một đối chứng
-dương (bản sao ×10 nhân tạo có nhiễu) chứng minh quy trình này phát hiện được rò rỉ khi rò rỉ thực sự có.
+Nếu các dòng sinh thêm là bản sao có nhiễu của 973 dòng gốc, KFold ngẫu nhiên đặt các bản sao của cùng một dòng gốc
+vào cả train và validation, làm điểm CV bị thổi phồng. Cách kiểm tra ở đây không cần biết dòng nào là dòng gốc: dựng
+các nhóm láng giềng bằng KMeans trong từng ô Gender × Workout_Type rồi so sánh KFold với GroupKFold theo các nhóm đó.
+Một đối chứng dương (bản sao ×10 nhân tạo có nhiễu) chứng minh quy trình phát hiện được rò rỉ khi rò rỉ thực sự có.
+Phần đối chiếu trực tiếp với 973 dòng gốc nằm ở `origin.py`.
 """
 
 import numpy as np
@@ -61,7 +62,7 @@ class LeakageAuditor:
 
     @staticmethod
     def key_group_stats(df: pd.DataFrame, keys: list[str] = KEY_COLUMNS) -> dict:
-        """Nhóm theo khóa trùng khớp tuyệt đối (gợi ý trong đề bài): đếm số nhóm và kích thước."""
+        """Nhóm theo khóa trùng khớp tuyệt đối: đếm số nhóm và kích thước."""
         sizes = df.groupby(keys).size()
         return {
             "keys": keys,
@@ -75,7 +76,8 @@ class LeakageAuditor:
         """Khoảng cách tới láng giềng thứ k (k = 1..max_k) trong không gian input chuẩn hóa.
 
         Nếu dữ liệu là bản sao ×10, đường cong phải có bước nhảy sau k = 9 (hết anh em). `density_ratio`
-        so 1-NN trên toàn bộ dữ liệu với 1-NN trên mẫu con cỡ n/10 (dữ liệu "gốc" giả định).
+        so 1-NN trên toàn bộ dữ liệu với 1-NN trên mẫu con cỡ n/10; tỉ lệ này chỉ mô tả mật độ, không chứng minh
+        được dữ liệu có bản sao hay không.
         """
         Z = self._scaled(df)
         k = min(max_k, len(df) - 1)

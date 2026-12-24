@@ -5,7 +5,6 @@ Các bước: đọc + kiểm tra dữ liệu -> chia 80/20 -> tinh chỉnh mọ
 """
 
 import argparse
-import json
 import time
 import warnings
 from pathlib import Path
@@ -18,7 +17,6 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from sklearn.dummy import DummyClassifier  # noqa: E402
 from sklearn.exceptions import ConvergenceWarning  # noqa: E402
-from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor  # noqa: E402
 from sklearn.linear_model import LinearRegression  # noqa: E402
 from sklearn.model_selection import KFold, StratifiedKFold, cross_val_score, cross_validate  # noqa: E402
 from sklearn.pipeline import Pipeline  # noqa: E402
@@ -26,23 +24,11 @@ from sklearn.pipeline import Pipeline  # noqa: E402
 from . import config  # noqa: E402
 from .data_loader import DataLoader  # noqa: E402
 from .evaluator import Evaluator  # noqa: E402
+from .forest import IntegerForestClassifier, IntegerForestRegressor  # noqa: E402
 from .model_trainer import MODEL_LABELS, ModelTrainer  # noqa: E402
 from .preprocessor import Preprocessor  # noqa: E402
+from .results import dump_csv, dump_json, load_json, utf8_console  # noqa: E402
 from .visualizer import Visualizer  # noqa: E402
-
-
-def _json_default(o):
-    if isinstance(o, (np.integer,)):
-        return int(o)
-    if isinstance(o, (np.floating,)):
-        return float(o)
-    if isinstance(o, tuple):
-        return list(o)
-    return str(o)
-
-
-def _dump_json(obj, path: Path) -> None:
-    path.write_text(json.dumps(obj, indent=2, ensure_ascii=False, default=_json_default), encoding="utf-8")
 
 
 def train_task(task: str, train_df, test_df, fast: bool, dirs: dict, viz: Visualizer,
@@ -62,7 +48,7 @@ def train_task(task: str, train_df, test_df, fast: bool, dirs: dict, viz: Visual
         m = evaluator.evaluate(trainer.best_pipeline(key), X_test, y_test, kind)
         for metric in trainer.scoring:
             results.loc[i, f"test_{metric}"] = m[metric]
-    results.to_csv(dirs["results"] / f"{task}_cv_results.csv", index=False)
+    dump_csv(results, dirs["results"] / f"{task}_cv_results.csv")
     log(f"[{task}] CV table:\n{evaluator.cv_table(results, kind).to_string(index=False)}")
 
     best = trainer.best_name_
@@ -71,7 +57,7 @@ def train_task(task: str, train_df, test_df, fast: bool, dirs: dict, viz: Visual
     test_metrics["model"] = MODEL_LABELS[best]
     test_metrics["selected_by"] = f"cv_{trainer.selection_metric}"
     test_metrics["n_train"], test_metrics["n_test"] = len(X_train), len(X_test)
-    _dump_json(test_metrics, dirs["results"] / f"{task}_test_metrics.json")
+    dump_json(test_metrics, dirs["results"] / f"{task}_test_metrics.json")
     log(f"[{task}] best={MODEL_LABELS[best]} test="
         + ", ".join(f"{k}={test_metrics[k]:.4f}" for k in trainer.scoring))
 
@@ -104,7 +90,7 @@ def train_task(task: str, train_df, test_df, fast: bool, dirs: dict, viz: Visual
         plt.close(fig)
 
     imp = evaluator.permutation_importance(pipe, X_test, y_test, kind, n_repeats=3 if fast else 10)
-    imp.to_csv(dirs["results"] / f"{task}_permutation_importance.csv", index=False)
+    dump_csv(imp, dirs["results"] / f"{task}_permutation_importance.csv")
     xlabel = "Mức tăng MAE khi hoán vị" if kind == "regression" else "Mức giảm macro-F1 khi hoán vị"
     fig = viz.importance_bar(imp, f"Permutation importance — {MODEL_LABELS[best]} (tập test)", xlabel)
     viz.save(fig, f"{task}_permutation_importance")
@@ -123,9 +109,9 @@ def train_task(task: str, train_df, test_df, fast: bool, dirs: dict, viz: Visual
         mean_abs = np.abs(values).mean(axis=0)
         if mean_abs.ndim == 2:
             mean_abs = mean_abs.mean(axis=1)
-        pd.DataFrame({"feature": names, "mean_abs_shap": mean_abs}).sort_values(
-            "mean_abs_shap", ascending=False).to_csv(dirs["results"] / f"{task}_shap_importance.csv",
-                                                     index=False)
+        shap_table = pd.DataFrame({"feature": names, "mean_abs_shap": mean_abs})
+        dump_csv(shap_table.sort_values("mean_abs_shap", ascending=False),
+                 dirs["results"] / f"{task}_shap_importance.csv")
 
     return {
         "best_model": MODEL_LABELS[best],
@@ -150,8 +136,8 @@ def compute_findings(train_df: pd.DataFrame, fast: bool, log=print) -> dict:
     r2_lin = cross_val_score(LinearRegression(), prod, df["calories_burned"], cv=kf, scoring="r2").mean()
     cal_prep = Preprocessor(["session_duration_h", "avg_bpm", "age"], ["gender"])
     cal_pipe = Pipeline([("prep", cal_prep.build_transformer()),
-                         ("model", RandomForestRegressor(n_estimators=n_trees, random_state=rs, n_jobs=-1))])
-    r2_rf = cross_val_score(cal_pipe, df, df["calories_burned"], cv=kf, scoring="r2").mean()
+                         ("model", IntegerForestRegressor(n_trees, scale=1, random_state=rs))])  # calo vốn là số nguyên
+    r2_rf = cross_val_score(cal_pipe, df, df["calories_burned"], cv=kf, scoring="r2", n_jobs=-1).mean()
     findings["calories"] = {
         "r2_linear_duration_x_avg_bpm": float(r2_lin),
         "r2_rf_duration_avg_bpm_age_gender": float(r2_rf),
@@ -162,8 +148,8 @@ def compute_findings(train_df: pd.DataFrame, fast: bool, log=print) -> dict:
     wt_prep = Preprocessor(config.NUMERIC_FEATURES + ["calories_burned", "fat_percentage", "experience_level"],
                            ["gender"])
     wt_pipe = Pipeline([("prep", wt_prep.build_transformer()),
-                        ("model", RandomForestClassifier(n_estimators=n_trees, random_state=rs, n_jobs=-1))])
-    acc_rf = cross_val_score(wt_pipe, df, df["workout_type"], cv=skf, scoring="accuracy").mean()
+                        ("model", IntegerForestClassifier(n_trees, random_state=rs))])
+    acc_rf = cross_val_score(wt_pipe, df, df["workout_type"], cv=skf, scoring="accuracy", n_jobs=-1).mean()
     acc_dummy = cross_val_score(DummyClassifier(strategy="most_frequent"), df, df["workout_type"],
                                 cv=skf, scoring="accuracy").mean()
     group_means = df.groupby("workout_type")[["fat_percentage", "calories_burned", "avg_bpm"]].mean()
@@ -180,13 +166,13 @@ def compute_findings(train_df: pd.DataFrame, fast: bool, log=print) -> dict:
                             config.CATEGORICAL_FEATURES if numeric is None else ["gender"])
         target = config.TASKS[task]["target"]
         if task == "fat":
-            model = RandomForestRegressor(n_estimators=n_trees, random_state=rs, n_jobs=-1)
+            model = IntegerForestRegressor(n_trees, random_state=rs)
             scoring, cv = {"mae": "neg_mean_absolute_error", "r2": "r2"}, kf
         else:
-            model = RandomForestClassifier(n_estimators=n_trees, random_state=rs, n_jobs=-1)
+            model = IntegerForestClassifier(n_trees, random_state=rs)
             scoring, cv = {"accuracy": "accuracy", "f1_macro": "f1_macro"}, skf
         pipe = Pipeline([("prep", prep.build_transformer()), ("model", model)])
-        out = cross_validate(pipe, df, df[target], cv=cv, scoring=scoring)
+        out = cross_validate(pipe, df, df[target], cv=cv, scoring=scoring, n_jobs=-1)
         return {k: float(abs(out[f"test_{k}"].mean())) for k in scoring}
 
     ablation = {
@@ -205,7 +191,7 @@ def compute_findings(train_df: pd.DataFrame, fast: bool, log=print) -> dict:
     }
     findings["ablation_random_forest"] = ablation
 
-    # Mô hình tuyến tính thì có hưởng lợi khi thêm Experience_Level (baseline R² 0.64 trong đề bài có cột này)
+    # Riêng mô hình tuyến tính có hưởng lợi khi thêm Experience_Level
     lin = {}
     for name, extra in [("main_features", []), ("plus_experience_level", ["experience_level"])]:
         prep = Preprocessor(config.NUMERIC_FEATURES + extra)
@@ -255,16 +241,19 @@ def run(tasks=("fat", "exp"), fast: bool = False, sample: int | None = None,
     viz = Visualizer(dirs["figures"])
     summary = {"fast": fast, "sample": sample, "tasks": {}}
     for task in tasks:
-        summary["tasks"][task] = train_task(task, train_df, test_df, fast, dirs, viz, shap_enabled, log)
+        summary["tasks"][task] = {**train_task(task, train_df, test_df, fast, dirs, viz, shap_enabled, log),
+                                  "fast": fast, "sample": sample}
 
-    _dump_json({t: s["best_params"] for t, s in summary["tasks"].items()}, dirs["results"] / "best_params.json")
+    # Chạy lẻ một bài toán (--task) thì giữ lại phần của bài toán kia và `findings` đã có trong hai file tổng hợp
+    params_path, summary_path = dirs["results"] / "best_params.json", dirs["results"] / "run_summary.json"
+    dump_json({**load_json(params_path), **{t: s["best_params"] for t, s in summary["tasks"].items()}}, params_path)
     if set(tasks) == {"fat", "exp"}:
         findings = compute_findings(train_df, fast, log)
-        _dump_json(findings, dirs["results"] / "findings.json")
+        dump_json(findings, dirs["results"] / "findings.json")
         summary["findings"] = findings
-    summary["runtime_s"] = round(time.perf_counter() - t0, 1)
-    _dump_json(summary, dirs["results"] / "run_summary.json")
-    log(f"[done] runtime {summary['runtime_s']}s")
+    previous = load_json(summary_path)
+    dump_json({**previous, **summary, "tasks": {**previous.get("tasks", {}), **summary["tasks"]}}, summary_path)
+    log(f"[done] runtime {time.perf_counter() - t0:.1f}s")
     return summary
 
 
@@ -276,6 +265,7 @@ def main(argv=None):
     parser.add_argument("--out-dir", default=None, help="write models/results/figures here instead")
     parser.add_argument("--no-shap", action="store_true")
     args = parser.parse_args(argv)
+    utf8_console()
     tasks = ("fat", "exp") if args.task == "all" else (args.task,)
     run(tasks, fast=args.fast, sample=args.sample, out_dir=args.out_dir, shap_enabled=not args.no_shap)
 

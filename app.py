@@ -10,9 +10,45 @@ import pandas as pd
 import streamlit as st
 
 from src import config
-from src.predictor import LEVEL_DESCRIPTIONS, MemberPredictor
+from src.predictor import LEVEL_DESCRIPTIONS, MemberPredictor, Prediction
 
 st.set_page_config(page_title="Ước tính % mỡ & mức tập", page_icon="🏋️", layout="centered")
+
+# Tên, định dạng số và đơn vị dùng trong các cảnh báo về đầu vào
+FIELDS = {
+    "age": ("tuổi", ".0f", ""),
+    "weight_kg": ("cân nặng", ".1f", " kg"),
+    "height_m": ("chiều cao", ".2f", " m"),
+    "water_intake_l": ("lượng nước", ".1f", " lít/ngày"),
+    "workout_frequency": ("tần suất", ".0f", " buổi/tuần"),
+}
+
+
+def amount(col: str, lo: float, hi: float | None = None) -> str:
+    """Viết một giá trị hoặc một khoảng kèm đơn vị, ví dụ '80.3–89.8 kg'."""
+    _, fmt, unit = FIELDS[col]
+    return (format(lo, fmt) if hi is None or lo == hi else f"{lo:{fmt}}–{hi:{fmt}}") + unit
+
+
+def input_warnings(member: dict, pred: Prediction) -> list[str]:
+    """Cảnh báo khi hội viên không giống dữ liệu huấn luyện: từng giá trị quá miền, hoặc tổ hợp chưa từng có."""
+    messages = []
+    if pred.clamped:
+        details = []
+        for col in pred.clamped:
+            lo, hi = config.INPUT_RANGES[col]
+            used = min(max(member[col], lo), hi)
+            details.append(f"{FIELDS[col][0]} {amount(col, member[col])} được tính như {amount(col, used)} "
+                           f"(dữ liệu chỉ có {amount(col, lo, hi)})")
+        messages.append("**Có giá trị ngoài miền dữ liệu:** " + "; ".join(details) + ".")
+    if pred.unsupported:
+        who = "nam" if member["gender"] == "Male" else "nữ"
+        side = "trên" if member["session_duration_h"] > config.LONG_SESSION_H else "không quá"
+        usual = ", ".join(f"{FIELDS[col][0]} {amount(col, lo, hi)}" for col, (lo, hi) in pred.unsupported.items())
+        messages.append(
+            f"**Tổ hợp này không có trong dữ liệu.** Mọi {who} tập {side} 1,5 giờ mỗi buổi trong dữ liệu đều có {usual}. "
+            "Mô hình phải ngoại suy, nên các con số dưới đây chỉ để tham khảo và app không đưa ra khoảng dự đoán.")
+    return messages
 
 
 @st.cache_resource
@@ -29,8 +65,8 @@ def models_stamp(models_dir: str | None) -> tuple:
 st.title("🏋️ Ước tính % mỡ cơ thể và xếp mức tập")
 st.caption("Đồ án môn Nhập môn Khoa học dữ liệu (IT4142)")
 st.warning(
-    "**Lưu ý:** mô hình được huấn luyện trên dữ liệu tổng hợp (nhiều khả năng là bản tăng cường ×10 của "
-    "bộ Kaggle *Gym Members Exercise*), trong đó mức kinh nghiệm gần như được sinh theo luật. "
+    "**Lưu ý:** mô hình được huấn luyện trên dữ liệu tổng hợp (973 dòng của bộ Kaggle *Gym Members Exercise* "
+    "và 8757 dòng sinh thêm), trong đó mức kinh nghiệm gần như được sinh theo luật. "
     "Đây là sản phẩm demo cho môn học, **không phải tư vấn y tế hay đánh giá sức khỏe thực tế**."
 )
 
@@ -44,19 +80,21 @@ except FileNotFoundError:
     st.stop()
 
 R = config.INPUT_RANGES
-st.info("Các ô nhập được giới hạn trong miền giá trị của dữ liệu huấn luyện, "
-        "vì mô hình không đáng tin khi ngoại suy ra ngoài miền này.")
+st.info("Mô hình chỉ đáng tin với hội viên giống dữ liệu đã học. App sẽ báo nếu có giá trị, hoặc tổ hợp giá trị, "
+        "nằm ngoài dữ liệu huấn luyện.")
 
 with st.form("member"):
     st.subheader("Thông tin hội viên")
     c1, c2 = st.columns(2)
     with c1:
-        age = st.number_input("Tuổi", *R["age"], value=30, step=1)
+        # Không đặt giới hạn trên cho ô số: Streamlit sẽ từ chối giá trị quá lớn và lặng lẽ giữ số cũ.
+        # Thay vào đó MemberPredictor kẹp giá trị về biên và app báo cho người dùng.
+        age = st.number_input("Tuổi", min_value=0, value=30, step=1)
         gender_vi = st.selectbox("Giới tính", ["Nam", "Nữ"])
-        weight = st.number_input("Cân nặng (kg)", *R["weight_kg"], value=70.0, step=0.5)
-        height = st.number_input("Chiều cao (m)", *R["height_m"], value=1.70, step=0.01)
+        weight = st.number_input("Cân nặng (kg)", min_value=0.0, value=70.0, step=0.5)
+        height = st.number_input("Chiều cao (m)", min_value=0.0, value=1.70, step=0.01)
         workout_type = st.selectbox("Loại hình tập chính", config.WORKOUT_TYPES)
-        water = st.number_input("Lượng nước uống mỗi ngày (lít)", *R["water_intake_l"], value=2.5, step=0.1)
+        water = st.number_input("Lượng nước uống mỗi ngày (lít)", min_value=0.0, value=2.5, step=0.1)
     with c2:
         frequency = st.slider("Tần suất tập (buổi/tuần)", *R["workout_frequency"], value=3)
         duration = st.slider("Thời lượng mỗi buổi (giờ)", *R["session_duration_h"], value=1.25, step=0.05)
@@ -64,6 +102,11 @@ with st.form("member"):
         max_bpm = st.slider("Nhịp tim tối đa khi tập (bpm)", *R["max_bpm"], value=180)
         resting_bpm = st.slider("Nhịp tim lúc nghỉ (bpm)", *R["resting_bpm"], value=62)
     st.form_submit_button("Dự đoán", type="primary")
+
+if avg_bpm > max_bpm:
+    st.error(f"Nhịp tim trung bình ({avg_bpm} bpm) không thể cao hơn nhịp tim tối đa ({max_bpm} bpm). "
+             "Hãy sửa lại rồi bấm **Dự đoán**.")
+    st.stop()
 
 member = {
     "age": age, "gender": "Male" if gender_vi == "Nam" else "Female",
@@ -74,8 +117,13 @@ member = {
 pred = predictor.predict(member)
 
 st.subheader("Kết quả dự đoán")
+for message in input_warnings(member, pred):
+    st.warning(message)
 m1, m2, m3 = st.columns(3)
-if pred.fat_lo is not None:
+if pred.unsupported:
+    m1.metric("% mỡ cơ thể", f"{pred.fat_percentage:.1f} %", help="Ngoại suy: không có hội viên tương tự trong dữ liệu")
+    m1.caption("Không có khoảng dự đoán")
+elif pred.fat_lo is not None:
     m1.metric("% mỡ cơ thể", f"{pred.fat_percentage:.1f} %",
               help="Khoảng dự đoán 90 % (conformal): khoảng chứa % mỡ thật của khoảng 90 % hội viên tương tự")
     m1.caption(f"Khoảng dự đoán 90 %: {pred.fat_lo:.1f}–{pred.fat_hi:.1f} %")
@@ -123,7 +171,7 @@ if segment is not None:
         st.caption("Silhouette thấp (≈ 0,16): đây là cách chia hữu ích để mô tả, không phải các 'kiểu hội viên' "
                    "tách biệt rõ trong dữ liệu.")
 
-if pred.fat_lo is None or segment is None:
+if predictor.interval_method is None or segment is None:
     st.info("Chưa có đủ các phân tích mở rộng (khoảng dự đoán, phân khúc, …). "
             "Chạy `python -m src.extend` rồi tải lại trang.")
 

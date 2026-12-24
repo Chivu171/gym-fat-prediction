@@ -1,0 +1,84 @@
+{
+  "n_original": 973,
+  "n_generated": 8757,
+  "n_generated_equal_to_original": 0,
+  "same_min_max_by_gender_and_level": true,
+  "columns_compared": [
+    "age",
+    "weight_kg",
+    "height_m",
+    "max_bpm",
+    "avg_bpm",
+    "resting_bpm",
+    "session_duration_h",
+    "water_intake_l",
+    "workout_frequency",
+    "fat_percentage"
+  ],
+  "n_avg_bpm_above_max_bpm": {
+    "original": 23,
+    "generated": 0
+  },
+  "median_distance_from_generated": {
+    "to_nearest_original": 1.453747,
+    "to_nearest_random_generated": [
+      1.45718,
+      1.452644,
+      1.450229,
+      1.461405,
+      1.452022
+    ],
+    "if_noisy_copies": {
+      "0.05": 0.153986,
+      "0.15": 0.465508,
+      "0.3": 0.92477,
+      "0.5": 1.443043
+    }
+  },
+  "residual_corr_with_nearest_original": 0.009636,
+  "scores": {
+    "cv_original_only": {
+      "model": {
+        "mae_mean": 2.356719,
+        "mae_std": 0.114464,
+        "rmse_mean": 2.771009,
+        "rmse_std": 0.107873,
+        "r2_mean": 0.801147,
+        "r2_std": 0.025997
+      },
+      "group_mean": {
+        "mae_mean": 2.328359,
+        "mae_std": 0.106044,
+        "rmse_mean": 2.723981,
+        "rmse_std": 0.087454,
+        "r2_mean": 0.808079,
+        "r2_std": 0.022201
+      }
+    },
+    "train_generated_test_original": {
+      "model": {
+        "mae": 2.297768,
+        "rmse": 2.701668,
+        "r2": 0.813516
+      },
+      "group_mean": {
+        "mae": 2.322959,
+        "rmse": 2.719528,
+        "r2": 0.811042
+      }
+    },
+    "train_original_test_generated": {
+      "model": {
+        "mae": 2.332657,
+        "rmse": 2.751689,
+        "r2": 0.808958
+      },
+      "group_mean": {
+        "mae": 2.325362,
+        "rmse": 2.722908,
+        "r2": 0.812933
+      }
+    }
+  },
+  "conclusion": "dòng sinh thêm không phải bản sao có nhiễu nhỏ của dòng gốc"
+}

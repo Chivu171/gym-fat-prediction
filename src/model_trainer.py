@@ -7,7 +7,6 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, ClassifierMixin, clone
-from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.linear_model import LinearRegression, LogisticRegression, Ridge
 from sklearn.model_selection import GridSearchCV, KFold, RandomizedSearchCV, StratifiedKFold
 from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
@@ -17,6 +16,7 @@ from sklearn.preprocessing import LabelEncoder
 from xgboost import XGBClassifier, XGBRegressor
 
 from . import config
+from .forest import IntegerForestClassifier, IntegerForestRegressor
 from .preprocessor import Preprocessor
 
 REGRESSION_SCORING = {
@@ -103,12 +103,12 @@ class ModelTrainer:
             "min_samples_leaf": [1, 2, 4, 8],
             "max_features": [1.0, "sqrt", 0.5],
         }
+        # Không tinh chỉnh subsample và colsample_bytree: XGBoost lấy mẫu bằng bộ sinh số của thư viện C++, mỗi hệ
+        # điều hành rút ra một mẫu khác nhau dù cùng random_state, nên kết quả không lặp lại được trên máy khác.
         xgb_space = {
             "n_estimators": xgb_trees,
             "max_depth": [3, 4, 5, 6, 8],
             "learning_rate": [0.03, 0.05, 0.1],
-            "subsample": [0.7, 0.85, 1.0],
-            "colsample_bytree": [0.7, 0.85, 1.0],
             "min_child_weight": [1, 3, 5],
         }
         mlp_space = {
@@ -123,7 +123,7 @@ class ModelTrainer:
                 "linear": (LinearRegression(), {}, "grid"),
                 "ridge": (Ridge(random_state=rs), {"alpha": [0.01, 0.1, 1, 10, 100, 1000]}, "grid"),
                 "knn": (KNeighborsRegressor(), knn_space, "grid"),
-                "rf": (RandomForestRegressor(random_state=rs, n_jobs=1), rf_space, "random"),
+                "rf": (IntegerForestRegressor(random_state=rs, n_jobs=1), rf_space, "random"),
                 "xgb": (XGBRegressor(random_state=rs, n_jobs=1, tree_method="hist"), xgb_space, "random"),
                 "mlp": (MLPRegressor(max_iter=mlp_iter, early_stopping=True, random_state=rs),
                         mlp_space, "random"),
@@ -132,7 +132,7 @@ class ModelTrainer:
         return {
             "logreg": (LogisticRegression(max_iter=2000), {"alpha": [100, 10, 1, 0.1, 0.01]}, "grid"),
             "knn": (KNeighborsClassifier(), knn_space, "grid"),
-            "rf": (RandomForestClassifier(random_state=rs, n_jobs=1), rf_space, "random"),
+            "rf": (IntegerForestClassifier(random_state=rs, n_jobs=1), rf_space, "random"),
             "xgb": (LabelEncodedClassifier(XGBClassifier(random_state=rs, n_jobs=1, tree_method="hist")),
                     prefix(xgb_space), "random"),
             "mlp": (MLPClassifier(max_iter=mlp_iter, early_stopping=True, random_state=rs),
@@ -173,7 +173,6 @@ class ModelTrainer:
                 row[f"cv_{metric}_mean"] = sign * mean
                 row[f"cv_{metric}_std"] = std
             row["n_configs"] = len(search.cv_results_["params"])
-            row["search_time_s"] = round(elapsed, 1)
             row["best_params"] = {k.replace("model__", ""): v for k, v in search.best_params_.items()}
             rows.append(row)
             log(f"[{self.task}] {MODEL_LABELS[name]:<18} cv_{self.selection_metric}="

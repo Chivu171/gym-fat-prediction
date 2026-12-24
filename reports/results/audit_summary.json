@@ -20,27 +20,27 @@
   },
   "nearest_neighbour": {
     "median_knn_distance": [
-      1.044380443482239,
-      1.193510000231146,
-      1.2767589106107224,
-      1.3337495487602047,
-      1.379457677256739,
-      1.4200953167873611,
-      1.4523701662475719,
-      1.4807953834608059,
-      1.5041323853496191,
-      1.5272707082358665,
-      1.5488581354517548,
-      1.5694731223501945,
-      1.5878788502622432,
-      1.6055037223714963,
-      1.6207347541044852
+      1.04438,
+      1.19351,
+      1.276759,
+      1.33375,
+      1.379458,
+      1.420095,
+      1.45237,
+      1.480795,
+      1.504132,
+      1.527271,
+      1.548858,
+      1.569473,
+      1.587879,
+      1.605504,
+      1.620735
     ],
-    "nn1_full": 1.044380443482239,
-    "nn1_subsample": 1.4688613961130983,
+    "nn1_full": 1.04438,
+    "nn1_subsample": 1.468861,
     "n_subsample": 973,
-    "density_ratio": 1.406442839177961,
-    "d10_over_d9": 1.0153831691356536
+    "density_ratio": 1.406443,
+    "d10_over_d9": 1.015383
   },
   "granularities": [
     973,
@@ -52,52 +52,52 @@
   "verdicts": {
     "fat": {
       "metric": "mae",
-      "random": 2.3026637031154946,
-      "grouped": 2.307889579347335,
+      "random": 2.302752,
+      "grouped": 2.307875,
       "n_groups": 972,
-      "delta": 0.005225876231840232,
-      "random_fold_std": 0.02818849175459202,
+      "delta": 0.005123,
+      "random_fold_std": 0.028301,
       "significant": false,
       "label": "không đáng kể"
     },
     "exp": {
       "metric": "f1_macro",
-      "random": 0.9277409067953937,
-      "grouped": 0.9270140562401448,
+      "random": 0.927012,
+      "grouped": 0.922289,
       "n_groups": 972,
-      "delta": -0.0007268505552489035,
-      "random_fold_std": 0.005727399675506953,
+      "delta": -0.004723,
+      "random_fold_std": 0.008097,
       "significant": false,
       "label": "không đáng kể"
     }
   },
   "knn1_canary": {
-    "mae_random": 3.1558998997809047,
-    "mae_grouped": 3.275673391417482,
-    "relative_increase": 0.037952246725218464
+    "mae_random": 3.1559,
+    "mae_grouped": 3.275673,
+    "relative_increase": 0.037952
   },
   "sibling_residual_correlation": {
-    "r_nearest_neighbour": -0.008038659407128949,
-    "r_random_partner": -0.012866133389477319
+    "r_nearest_neighbour": -0.008068,
+    "r_random_partner": -0.012818
   },
   "positive_control": [
     {
       "noise_level": 0.05,
       "n_rows": 9730,
-      "ari_kmeans_vs_true": 0.9986753883401469,
-      "mae_random": 1.84205839753213,
-      "mae_grouped_true": 2.4410838127855685,
-      "mae_grouped_kmeans": 2.4576465483684364,
-      "gap_kmeans": 0.6155881508363064
+      "ari_kmeans_vs_true": 0.998675,
+      "mae_random": 1.842123,
+      "mae_grouped_true": 2.441542,
+      "mae_grouped_kmeans": 2.458189,
+      "gap_kmeans": 0.616065
     },
     {
       "noise_level": 0.15,
       "n_rows": 9730,
-      "ari_kmeans_vs_true": 0.9720210233186106,
-      "mae_random": 2.1865354996954496,
-      "mae_grouped_true": 2.4943536373258053,
-      "mae_grouped_kmeans": 2.5211710823302154,
-      "gap_kmeans": 0.3346355826347658
+      "ari_kmeans_vs_true": 0.972021,
+      "mae_random": 2.185776,
+      "mae_grouped_true": 2.49506,
+      "mae_grouped_kmeans": 2.52144,
+      "gap_kmeans": 0.335664
     }
   ],
   "conclusion": "không phát hiện rò rỉ: điểm không giảm khi CV theo nhóm, trong khi đối chứng dương cho thấy quy trình phát hiện được rò rỉ khi có"

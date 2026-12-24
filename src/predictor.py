@@ -1,7 +1,7 @@
 """MemberPredictor: nạp các mô hình đã lưu và dự đoán cho một hội viên (dùng trong app Streamlit)."""
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pandas as pd
@@ -25,8 +25,12 @@ class Prediction:
     experience_level: int
     probabilities: dict[int, float]
     bmi: float
-    fat_lo: float | None = None   # khoảng dự đoán 90 % (None nếu chưa chạy `python -m src.extend`)
+    # Khoảng dự đoán 90 %; None nếu chưa chạy `python -m src.extend`, hoặc nếu tổ hợp đầu vào không có trong dữ liệu
+    fat_lo: float | None = None
     fat_hi: float | None = None
+    clamped: list[str] = field(default_factory=list)  # các cột nằm ngoài miền chung và đã bị kẹp về biên
+    # Các cột nằm ngoài miền của nhóm giới tính × buổi tập, kèm (min, max) của nhóm; rỗng nếu tổ hợp có trong dữ liệu
+    unsupported: dict[str, tuple[float, float]] = field(default_factory=dict)
 
 
 class MemberPredictor:
@@ -66,16 +70,20 @@ class MemberPredictor:
         missing = set(config.MEMBER_INPUTS) - set(member)
         if missing:
             raise ValueError(f"Missing inputs: {sorted(missing)}")
-        member, _ = self.clamp(member)
+        member, clamped = self.clamp(member)
         row = Preprocessor().transform_inputs(pd.DataFrame([member]))
         fat = float(self.fat_bundle["pipeline"].predict(row)[0])
         exp_pipe = self.exp_bundle["pipeline"]
         level = int(exp_pipe.predict(row)[0])
         proba = exp_pipe.predict_proba(row)[0]
         fat_lo = fat_hi = None
+        unsupported = {}
         if self.interval_bundle is not None:
-            lo_arr, hi_arr = self.interval_bundle["model"].predict_interval(row, [fat])
-            fat_lo, fat_hi = float(lo_arr[0]), float(hi_arr[0])
+            support = self.interval_bundle.get("support")  # không có trong file do phiên bản cũ của src.extend tạo ra
+            unsupported = support.outside(row)[0] if support is not None else {}
+            if not unsupported:  # tổ hợp lạ: khoảng dự đoán không có ý nghĩa nên không trả về
+                lo_arr, hi_arr = self.interval_bundle["model"].predict_interval(row, [fat])
+                fat_lo, fat_hi = float(lo_arr[0]), float(hi_arr[0])
         lo, hi = config.FAT_RANGE
         return Prediction(
             fat_percentage=fat,
@@ -86,6 +94,8 @@ class MemberPredictor:
             bmi=float(row["bmi"].iloc[0]),
             fat_lo=fat_lo,
             fat_hi=fat_hi,
+            clamped=clamped,
+            unsupported=unsupported,
         )
 
     def predict_segment(self, member: dict) -> dict | None:

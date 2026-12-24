@@ -12,12 +12,10 @@
           "max_depth": 8
         },
         "XGBoost": {
-          "subsample": 1.0,
           "n_estimators": 200,
           "min_child_weight": 5,
           "max_depth": 3,
-          "learning_rate": 0.1,
-          "colsample_bytree": 1.0
+          "learning_rate": 0.05
         },
         "MLP": {
           "learning_rate_init": 0.003,
@@ -37,35 +35,35 @@
         }
       },
       "test_metrics": {
-        "mae": 2.3135005028917015,
-        "rmse": 2.710848293667853,
-        "r2": 0.8162337998366782
+        "mae": 2.313425,
+        "rmse": 2.710725,
+        "r2": 0.816251
       },
       "shap_model": "RandomForest",
       "top_features": [
         "session_duration_h",
         "gender",
-        "water_intake_l",
         "weight_kg",
+        "water_intake_l",
         "avg_bpm"
-      ]
+      ],
+      "fast": false,
+      "sample": null
     },
     "exp": {
-      "best_model": "XGBoost",
+      "best_model": "RandomForest",
       "best_params": {
-        "XGBoost": {
-          "estimator__subsample": 0.85,
-          "estimator__n_estimators": 600,
-          "estimator__min_child_weight": 3,
-          "estimator__max_depth": 4,
-          "estimator__learning_rate": 0.03,
-          "estimator__colsample_bytree": 0.7
-        },
         "RandomForest": {
           "n_estimators": 100,
           "min_samples_leaf": 2,
           "max_features": "sqrt",
           "max_depth": null
+        },
+        "XGBoost": {
+          "estimator__n_estimators": 200,
+          "estimator__min_child_weight": 5,
+          "estimator__max_depth": 4,
+          "estimator__learning_rate": 0.1
         },
         "MLP": {
           "learning_rate_init": 0.003,
@@ -84,27 +82,29 @@
         }
       },
       "test_metrics": {
-        "accuracy": 0.9059609455292909,
-        "f1_macro": 0.920757601954833
+        "accuracy": 0.9111,
+        "f1_macro": 0.92468
       },
-      "shap_model": "XGBoost",
+      "shap_model": "RandomForest",
       "top_features": [
         "session_duration_h",
         "workout_frequency",
         "water_intake_l",
-        "gender",
+        "age",
         "avg_bpm"
-      ]
+      ],
+      "fast": false,
+      "sample": null
     }
   },
   "findings": {
     "calories": {
-      "r2_linear_duration_x_avg_bpm": 0.9392829368285284,
-      "r2_rf_duration_avg_bpm_age_gender": 0.9874757313698357
+      "r2_linear_duration_x_avg_bpm": 0.939283,
+      "r2_rf_duration_avg_bpm_age_gender": 0.987476
     },
     "workout_type": {
-      "rf_accuracy": 0.26811257889983536,
-      "majority_accuracy": 0.26014904081905577,
+      "rf_accuracy": 0.264645,
+      "majority_accuracy": 0.260149,
       "group_means": {
         "Cardio": {
           "fat_percentage": 25.39,
@@ -131,49 +131,49 @@
     "ablation_random_forest": {
       "fat": {
         "main_features": {
-          "mae": 2.3192480159673616,
-          "r2": 0.8086393544953822
+          "mae": 2.318618,
+          "r2": 0.808558
         },
         "plus_calories": {
-          "mae": 2.3209519583174423,
-          "r2": 0.8083511219456394
+          "mae": 2.320107,
+          "r2": 0.808471
         },
         "plus_experience_level": {
-          "mae": 2.3144153717022222,
-          "r2": 0.8094222164563585
+          "mae": 2.317609,
+          "r2": 0.809056
         },
         "plus_calories_and_experience": {
-          "mae": 2.3164579629189355,
-          "r2": 0.8090885977913851
+          "mae": 2.317672,
+          "r2": 0.808939
         },
         "body_only": {
-          "mae": 3.5544895377441406,
-          "r2": 0.4857954157756749
+          "mae": 3.553377,
+          "r2": 0.486206
         }
       },
       "exp": {
         "main_features": {
-          "accuracy": 0.9121278313545428,
-          "f1_macro": 0.9254546250466932
+          "accuracy": 0.9111,
+          "f1_macro": 0.924587
         },
         "plus_calories": {
-          "accuracy": 0.9107147751344371,
-          "f1_macro": 0.9241670152008371
+          "accuracy": 0.909944,
+          "f1_macro": 0.923491
         },
         "plus_fat_percentage": {
-          "accuracy": 0.9112276756599684,
-          "f1_macro": 0.924609256732977
+          "accuracy": 0.911998,
+          "f1_macro": 0.925272
         }
       }
     },
     "ablation_linear_fat": {
       "main_features": {
-        "mae": 3.316760382113108,
-        "r2": 0.5936768480211846
+        "mae": 3.31676,
+        "r2": 0.593677
       },
       "plus_experience_level": {
-        "mae": 3.132087163372275,
-        "r2": 0.6354320723284237
+        "mae": 3.132087,
+        "r2": 0.635432
       }
     },
     "experience_rules": {
@@ -224,6 +224,5 @@
         }
       }
     }
-  },
-  "runtime_s": 102.8
+  }
 }

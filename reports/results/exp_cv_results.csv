@@ -1,6 +1,6 @@
-model,key,cv_accuracy_mean,cv_accuracy_std,cv_f1_macro_mean,cv_f1_macro_std,n_configs,search_time_s,best_params,test_accuracy,test_f1_macro
-XGBoost,xgb,0.9143104447449366,0.006545824478082166,0.9277409067953937,0.005727399675506953,20,6.7,"{'estimator__subsample': 0.85, 'estimator__n_estimators': 600, 'estimator__min_child_weight': 3, 'estimator__max_depth': 4, 'estimator__learning_rate': 0.03, 'estimator__colsample_bytree': 0.7}",0.9059609455292909,0.920757601954833
-RandomForest,rf,0.9123848182104866,0.007644232846303307,0.9255695460179446,0.006935907515074514,20,14.5,"{'n_estimators': 100, 'min_samples_leaf': 2, 'max_features': 'sqrt', 'max_depth': None}",0.9116135662898253,0.9250761398626409
-MLP,mlp,0.8990240608381089,0.014946310881018431,0.9135265893753601,0.013178023993450864,20,4.3,"{'learning_rate_init': 0.003, 'hidden_layer_sizes': (64, 32), 'alpha': 0.01}",0.881808838643371,0.9008487407058724
-LogisticRegression,logreg,0.8856624779377652,0.012900290273298023,0.9038223648878387,0.01096360095717021,5,0.3,{'alpha': 0.1},0.8833504624871531,0.9013318566766259
-KNN,knn,0.8832232079026141,0.008302980307951294,0.8985115646032504,0.007252265140025051,14,0.4,"{'n_neighbors': 31, 'weights': 'uniform'}",0.8848920863309353,0.9009172729519662
+model,key,cv_accuracy_mean,cv_accuracy_std,cv_f1_macro_mean,cv_f1_macro_std,n_configs,best_params,test_accuracy,test_f1_macro
+RandomForest,rf,0.914055,0.009073,0.927012,0.008097,20,"{'n_estimators': 100, 'min_samples_leaf': 2, 'max_features': 'sqrt', 'max_depth': None}",0.9111,0.92468
+XGBoost,xgb,0.911612,0.007088,0.925565,0.006033,20,"{'estimator__n_estimators': 200, 'estimator__min_child_weight': 5, 'estimator__max_depth': 4, 'estimator__learning_rate': 0.1}",0.907503,0.922177
+MLP,mlp,0.899024,0.014946,0.913527,0.013178,20,"{'learning_rate_init': 0.003, 'hidden_layer_sizes': (64, 32), 'alpha': 0.01}",0.881809,0.900849
+LogisticRegression,logreg,0.885662,0.0129,0.903822,0.010964,5,{'alpha': 0.1},0.88335,0.901332
+KNN,knn,0.883223,0.008303,0.898512,0.007252,14,"{'n_neighbors': 31, 'weights': 'uniform'}",0.884892,0.900917

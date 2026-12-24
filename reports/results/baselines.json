@@ -1,0 +1,122 @@
+{
+  "rules": {
+    "fat": {
+      "constant": {
+        "cv_mae_mean": 5.078166,
+        "cv_mae_std": 0.102787,
+        "test_mae": 5.0899,
+        "cv_rmse_mean": 6.283278,
+        "cv_rmse_std": 0.123932,
+        "test_rmse": 6.323717,
+        "cv_r2_mean": 0.000823,
+        "cv_r2_std": 0.0006,
+        "test_r2": 0.0
+      },
+      "group_mean": {
+        "cv_mae_mean": 2.324934,
+        "cv_mae_std": 0.029545,
+        "test_mae": 2.331727,
+        "cv_rmse_mean": 2.723236,
+        "cv_rmse_std": 0.031127,
+        "test_rmse": 2.724431,
+        "cv_r2_mean": 0.811596,
+        "cv_r2_std": 0.011554,
+        "test_r2": 0.814388
+      },
+      "linear_plus_long_flag": {
+        "cv_mae_mean": 2.313546,
+        "cv_mae_std": 0.031149,
+        "test_mae": 2.321328,
+        "cv_rmse_mean": 2.713765,
+        "cv_rmse_std": 0.034323,
+        "test_rmse": 2.717616,
+        "cv_r2_mean": 0.812878,
+        "cv_r2_std": 0.011968,
+        "test_r2": 0.815315
+      }
+    },
+    "exp": {
+      "constant": {
+        "cv_accuracy_mean": 0.424203,
+        "cv_accuracy_std": 0.000288,
+        "test_accuracy": 0.423947,
+        "cv_f1_macro_mean": 0.198569,
+        "cv_f1_macro_std": 9.5e-05,
+        "test_f1_macro": 0.198484
+      },
+      "level_rule": {
+        "cv_accuracy_mean": 0.906603,
+        "cv_accuracy_std": 0.009033,
+        "test_accuracy": 0.90853,
+        "cv_f1_macro_mean": 0.919781,
+        "cv_f1_macro_std": 0.008112,
+        "test_f1_macro": 0.921547
+      }
+    }
+  },
+  "fat_bands": {
+    "bands": {
+      "Female|long": {
+        "size": 725.0,
+        "min": 15.0,
+        "max": 20.0,
+        "mean": 17.487448
+      },
+      "Female|short": {
+        "size": 2978.0,
+        "min": 25.0,
+        "max": 35.0,
+        "mean": 30.139053
+      },
+      "Male|long": {
+        "size": 822.0,
+        "min": 10.0,
+        "max": 15.0,
+        "mean": 12.41983
+      },
+      "Male|short": {
+        "size": 3259.0,
+        "min": 20.0,
+        "max": 30.0,
+        "mean": 25.070298
+      }
+    },
+    "best_possible_mae": 2.251413,
+    "best_possible_r2": 0.822693
+  },
+  "default_models_cv_all_rows": {
+    "linear_with_experience_level": {
+      "mae": 3.130948,
+      "rmse": 3.786086,
+      "r2": 0.637533
+    },
+    "random_forest_fat": {
+      "mae": 2.32034,
+      "rmse": 2.747125,
+      "r2": 0.80907
+    },
+    "random_forest_level": {
+      "accuracy": 0.9074,
+      "f1_macro": 0.921505
+    }
+  },
+  "diagnostics": {
+    "vif": {
+      "age": 1.006488,
+      "weight_kg": 70.291817,
+      "height_m": 20.273216,
+      "bmi": 63.199887,
+      "max_bpm": 1.007416,
+      "avg_bpm": 1.003074,
+      "resting_bpm": 1.004493,
+      "session_duration_h": 1.805787,
+      "water_intake_l": 1.497757,
+      "workout_frequency": 1.727189
+    },
+    "corr_weight_fat": {
+      "all": -0.229598,
+      "Female": 0.048372,
+      "Male": -0.006458
+    }
+  }
+}

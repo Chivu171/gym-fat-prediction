@@ -7,12 +7,10 @@
       "max_depth": 8
     },
     "XGBoost": {
-      "subsample": 1.0,
       "n_estimators": 200,
       "min_child_weight": 5,
       "max_depth": 3,
-      "learning_rate": 0.1,
-      "colsample_bytree": 1.0
+      "learning_rate": 0.05
     },
     "MLP": {
       "learning_rate_init": 0.003,
@@ -32,19 +30,17 @@
     }
   },
   "exp": {
-    "XGBoost": {
-      "estimator__subsample": 0.85,
-      "estimator__n_estimators": 600,
-      "estimator__min_child_weight": 3,
-      "estimator__max_depth": 4,
-      "estimator__learning_rate": 0.03,
-      "estimator__colsample_bytree": 0.7
-    },
     "RandomForest": {
       "n_estimators": 100,
       "min_samples_leaf": 2,
       "max_features": "sqrt",
       "max_depth": null
+    },
+    "XGBoost": {
+      "estimator__n_estimators": 200,
+      "estimator__min_child_weight": 5,
+      "estimator__max_depth": 4,
+      "estimator__learning_rate": 0.1
     },
     "MLP": {
       "learning_rate_init": 0.003,

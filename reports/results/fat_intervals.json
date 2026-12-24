@@ -4,56 +4,174 @@
   "n_train_proper": 5838,
   "n_calibration": 1946,
   "n_test": 1946,
-  "q_split": 4.348900091727717,
-  "q_cqr": -0.007946097851444733,
+  "q_split": 4.3489,
+  "q_cqr": -0.007946,
   "quantile_crossings_test": 0,
   "selection_rule": "CQR nếu tỉ lệ std phần dư (calibration) giữa nhóm thời lượng > 1,5 giờ và phần còn lại ≥ 1.25, ngược lại split conformal; chỉ dùng dữ liệu train",
   "residual_std_calibration": {
-    "duration_gt_1_5h": 1.3964123200421192,
-    "duration_le_1_5h": 2.9343820948706023
+    "duration_gt_1_5h": 1.395777,
+    "duration_le_1_5h": 2.934688
   },
-  "hetero_ratio": 2.101372247118311,
+  "hetero_ratio": 2.102548,
   "app_method": "cqr",
   "methods": {
     "split": "Split conformal (RandomForest)",
     "cqr": "CQR (GradientBoosting quantile)"
   },
+  "support_check": {
+    "rule": "cân nặng, chiều cao, lượng nước, tần suất phải nằm trong miền của nhóm giới tính × buổi tập trên/không quá 1,5 giờ (tập train); nếu không, app cảnh báo và không hiện khoảng",
+    "features": [
+      "weight_kg",
+      "height_m",
+      "water_intake_l",
+      "workout_frequency"
+    ],
+    "ranges": {
+      "Female|long": {
+        "weight_kg": [
+          55.1,
+          64.9
+        ],
+        "height_m": [
+          1.5,
+          1.79
+        ],
+        "water_intake_l": [
+          2.7,
+          2.7
+        ],
+        "workout_frequency": [
+          4.0,
+          5.0
+        ]
+      },
+      "Female|short": {
+        "weight_kg": [
+          40.0,
+          79.9
+        ],
+        "height_m": [
+          1.5,
+          1.8
+        ],
+        "water_intake_l": [
+          1.5,
+          2.7
+        ],
+        "workout_frequency": [
+          2.0,
+          4.0
+        ]
+      },
+      "Male|long": {
+        "weight_kg": [
+          80.3,
+          89.8
+        ],
+        "height_m": [
+          1.6,
+          2.0
+        ],
+        "water_intake_l": [
+          3.5,
+          3.5
+        ],
+        "workout_frequency": [
+          4.0,
+          5.0
+        ]
+      },
+      "Male|short": {
+        "weight_kg": [
+          45.0,
+          129.9
+        ],
+        "height_m": [
+          1.6,
+          2.0
+        ],
+        "water_intake_l": [
+          2.0,
+          3.7
+        ],
+        "workout_frequency": [
+          2.0,
+          4.0
+        ]
+      }
+    },
+    "n_test_flagged": 0,
+    "example_not_in_data": {
+      "member": {
+        "age": 30,
+        "gender": "Male",
+        "weight_kg": 70.0,
+        "height_m": 1.7,
+        "max_bpm": 180,
+        "avg_bpm": 145,
+        "resting_bpm": 62,
+        "session_duration_h": 1.8,
+        "water_intake_l": 2.5,
+        "workout_frequency": 3,
+        "workout_type": "Cardio"
+      },
+      "point": 15.494508,
+      "interval_if_shown": [
+        15.333178,
+        15.494508
+      ],
+      "outside": {
+        "weight_kg": [
+          80.3,
+          89.8
+        ],
+        "water_intake_l": [
+          3.5,
+          3.5
+        ],
+        "workout_frequency": [
+          4.0,
+          5.0
+        ]
+      }
+    }
+  },
   "test": {
     "split_raw": {
-      "coverage": 0.9013360739979445,
+      "coverage": 0.901336,
       "coverage_ci95": [
-        0.8872850834874627,
-        0.9138056307531196
+        0.887285,
+        0.913806
       ],
-      "mean_width": 8.697800183455435,
-      "median_width": 8.697800183455435
+      "mean_width": 8.6978,
+      "median_width": 8.6978
     },
     "split_app": {
-      "coverage": 0.8987667009249743,
+      "coverage": 0.898767,
       "coverage_ci95": [
-        0.884569217017449,
-        0.9113928754930402
+        0.884569,
+        0.911393
       ],
-      "mean_width": 8.697800183455435,
-      "median_width": 8.697800183455435
+      "mean_width": 8.6978,
+      "median_width": 8.6978
     },
     "cqr_raw": {
-      "coverage": 0.8848920863309353,
+      "coverage": 0.884892,
       "coverage_ci95": [
-        0.8699472601327042,
-        0.8983202750352809
+        0.869947,
+        0.89832
       ],
-      "mean_width": 8.0214849641501,
-      "median_width": 8.908290451542987
+      "mean_width": 8.021485,
+      "median_width": 8.90829
     },
     "cqr_app": {
-      "coverage": 0.8848920863309353,
+      "coverage": 0.884892,
       "coverage_ci95": [
-        0.8699472601327042,
-        0.8983202750352809
+        0.869947,
+        0.89832
       ],
-      "mean_width": 8.0214849641501,
-      "median_width": 8.908290451542987,
+      "mean_width": 8.021485,
+      "median_width": 8.90829,
       "share_widened_to_contain_point": 0.0
     }
   },

@@ -4,6 +4,8 @@ import json
 
 import pandas as pd
 
+from src.train import run
+
 
 def test_outputs_exist(trained_dir):
     out, _ = trained_dir
@@ -47,3 +49,17 @@ def test_findings(trained_dir):
     assert f["workout_type"]["rf_accuracy"] - f["workout_type"]["majority_accuracy"] < 0.05
     ab = f["ablation_random_forest"]["fat"]
     assert abs(ab["main_features"]["r2"] - ab["plus_calories"]["r2"]) < 0.02
+
+
+def test_single_task_keeps_other_results(tmp_path):
+    """Chạy lại riêng `--task fat` không được xóa phần mức kinh nghiệm trong hai file tổng hợp."""
+    (tmp_path / "results").mkdir()
+    old = {"tasks": {"exp": {"best_model": "XGBoost"}}, "findings": {"calories": {}}}
+    (tmp_path / "results" / "run_summary.json").write_text(json.dumps(old), encoding="utf-8")
+    (tmp_path / "results" / "best_params.json").write_text('{"exp": {"KNN": {"n_neighbors": 31}}}', encoding="utf-8")
+    run(("fat",), fast=True, sample=600, out_dir=tmp_path, shap_enabled=False, log=lambda *_: None)
+    summary = json.loads((tmp_path / "results" / "run_summary.json").read_text(encoding="utf-8"))
+    params = json.loads((tmp_path / "results" / "best_params.json").read_text(encoding="utf-8"))
+    assert summary["tasks"]["exp"] == {"best_model": "XGBoost"} and "findings" in summary
+    assert summary["tasks"]["fat"]["test_metrics"]["mae"] > 0
+    assert params["exp"] == {"KNN": {"n_neighbors": 31}} and "RandomForest" in params["fat"]

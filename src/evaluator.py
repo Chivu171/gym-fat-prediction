@@ -8,6 +8,7 @@ from sklearn.metrics import (accuracy_score, classification_report, confusion_ma
 from sklearn.pipeline import Pipeline
 
 from . import config
+from .forest import IntegerForestRegressor
 from .model_trainer import LabelEncodedClassifier
 
 
@@ -29,7 +30,7 @@ class Evaluator:
             "f1_macro": float(f1_score(y_true, y_pred, average="macro")),
             "confusion_matrix": confusion_matrix(y_true, y_pred, labels=labels).tolist(),
             "labels": list(labels),
-            "report": classification_report(y_true, y_pred, labels=labels, output_dict=True),
+            "report": classification_report(y_true, y_pred, labels=labels, output_dict=True, zero_division=0),
         }
 
     def evaluate(self, pipeline: Pipeline, X: pd.DataFrame, y: pd.Series, kind: str) -> dict:
@@ -70,6 +71,8 @@ class Evaluator:
         X_t = pd.DataFrame(X_t, columns=names)
         explainer = shap.TreeExplainer(model)
         values = np.asarray(explainer.shap_values(X_t))
+        if isinstance(model, IntegerForestRegressor):  # cây học trên % mỡ × 10, đổi SHAP về đơn vị % mỡ
+            values = values / model.scale
         return values, X_t, names
 
     @staticmethod

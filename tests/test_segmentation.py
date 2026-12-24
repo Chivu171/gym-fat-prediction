@@ -1,4 +1,4 @@
-"""Kiểm thử mục 3: phân khúc hội viên (KMeans + tên tiếng Việt)."""
+"""Kiểm thử phân khúc hội viên (KMeans + tên tiếng Việt)."""
 
 import json
 

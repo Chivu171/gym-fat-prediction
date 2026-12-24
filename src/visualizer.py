@@ -34,7 +34,8 @@ class Visualizer:
     def __init__(self, figures_dir: str | Path = config.FIGURES_DIR, dpi: int = 120):
         self.figures_dir = Path(figures_dir)
         self.dpi = dpi
-        sns.set_theme(style="whitegrid", palette="deep")
+        # DejaVu Sans đi kèm matplotlib; để mặc định thì mỗi hệ điều hành chọn một phông, hình trông khác nhau
+        sns.set_theme(style="whitegrid", palette="deep", font="DejaVu Sans")
 
     def save(self, fig, name: str) -> Path:
         self.figures_dir.mkdir(parents=True, exist_ok=True)
@@ -215,7 +216,8 @@ class Visualizer:
         import shap
 
         if values.ndim == 2:
-            shap.summary_plot(values, X_t, feature_names=[self.label(n) for n in names], show=False)
+            shap.summary_plot(values, X_t, feature_names=[self.label(n) for n in names], show=False,
+                              rng=config.RANDOM_STATE)
         else:
             per_class = [values[:, :, k] for k in range(values.shape[2])]
             shap.summary_plot(per_class, X_t, feature_names=[self.label(n) for n in names],
@@ -244,7 +246,7 @@ class Visualizer:
                         fontweight="bold")
             ax.set_title(f"{title}\n{t['model'].iloc[0]}")
             ax.tick_params(axis="x", rotation=20)
-        fig.suptitle("CV ngẫu nhiên vs CV theo nhóm 'anh em' (tập train, 5 fold)", y=1.02)
+        fig.suptitle("CV ngẫu nhiên vs CV theo nhóm láng giềng (tập train, 5 fold)", y=1.02)
         fig.tight_layout()
         return fig
 

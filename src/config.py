@@ -15,6 +15,11 @@ CV_FOLDS = 5
 N_ITER = 20        # số cấu hình thử cho RandomizedSearchCV ở chế độ đầy đủ
 N_ITER_FAST = 3    # chế độ --fast (kiểm thử nhanh)
 
+# 973 dòng đầu của CSV trùng khớp từng ô với bộ Kaggle gốc; các dòng sau là dòng sinh thêm (report.md mục 2.2)
+N_ORIGINAL = 973
+# Ngưỡng (giờ) tách "buổi tập dài": mọi hội viên mức 3 tập trên ngưỡng này, mức 1 và 2 thì không
+LONG_SESSION_H = 1.5
+
 # Tên cột gốc trong CSV -> tên snake_case dùng trong code
 COLUMN_RENAME = {
     "Age": "age",
@@ -50,7 +55,7 @@ MEMBER_INPUTS = [c for c in NUMERIC_FEATURES if c != "bmi"] + CATEGORICAL_FEATUR
 GENDERS = ["Male", "Female"]
 WORKOUT_TYPES = ["Cardio", "HIIT", "Strength", "Yoga"]
 
-# Miền giá trị dùng để kiểm tra dữ liệu và giới hạn input trong app (lấy từ dữ liệu huấn luyện)
+# Miền giá trị của dữ liệu huấn luyện: giá trị nhập ngoài miền được kẹp về biên và app báo cho người dùng
 INPUT_RANGES = {
     "age": (18, 59),
     "weight_kg": (40.0, 129.9),

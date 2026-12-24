@@ -1,4 +1,4 @@
-"""Kiểm thử mục 2: khoảng dự đoán 90 % cho % mỡ (split conformal và CQR)."""
+"""Kiểm thử khoảng dự đoán 90 % cho % mỡ (split conformal và CQR)."""
 
 import json
 

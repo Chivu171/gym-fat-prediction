@@ -70,6 +70,10 @@ class MemberPredictor:
         missing = set(config.MEMBER_INPUTS) - set(member)
         if missing:
             raise ValueError(f"Missing inputs: {sorted(missing)}")
+        # OneHotEncoder bỏ qua giá trị lạ (ví dụ "Nam" thay vì "Male") nên phải chặn ở đây, nếu không kết quả sai mà không báo
+        for col, allowed in (("gender", config.GENDERS), ("workout_type", config.WORKOUT_TYPES)):
+            if member[col] not in allowed:
+                raise ValueError(f"Unknown {col}: {member[col]!r} (expected one of {allowed})")
         member, clamped = self.clamp(member)
         row = Preprocessor().transform_inputs(pd.DataFrame([member]))
         fat = float(self.fat_bundle["pipeline"].predict(row)[0])

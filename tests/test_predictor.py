@@ -32,11 +32,17 @@ def test_clamp():
     assert set(cols) == {"age", "resting_bpm"}
 
 
-def test_missing_input(trained_dir, member):
+def test_invalid_input(trained_dir, member):
+    """Thiếu input, hoặc giá trị phân loại không có trong dữ liệu, thì phải báo lỗi chứ không dự đoán."""
     out, _ = trained_dir
+    predictor = MemberPredictor(out / "models")
+    with pytest.raises(ValueError, match="Unknown gender"):
+        predictor.predict({**member, "gender": "Nam"})
+    with pytest.raises(ValueError, match="Unknown workout_type"):
+        predictor.predict({**member, "workout_type": "Boxing"})
     member.pop("age")
     with pytest.raises(ValueError, match="Missing inputs"):
-        MemberPredictor(out / "models").predict(member)
+        predictor.predict(member)
 
 
 def test_missing_models(tmp_path):

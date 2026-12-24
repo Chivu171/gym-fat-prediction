@@ -1,5 +1,5 @@
 # BÁO CÁO ĐỒ ÁN MÔN HỌC
-## Nhập môn Khoa học dữ liệu (IT4142)
+## Nhập môn Khoa học dữ liệu (IT4930)
 # Ước tính % mỡ cơ thể và xếp mức tập cho hội viên phòng gym
 
 **Nhóm 3**

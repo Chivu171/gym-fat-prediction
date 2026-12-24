@@ -157,7 +157,7 @@ Phân khúc "tập chăm" trùng 81 % với mức kinh nghiệm 3 dù mức kinh
 Yêu cầu: **Python 3.12** (3.13 và 3.14 cũng cho cùng kết quả). Hướng dẫn chi tiết từng bước và cách xử lý lỗi có trong [`readme.txt`](readme.txt).
 
 ```bash
-python3.12 -m venv .venv
+python3.12 -m venv .venv             # Windows: py -3.12 -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 

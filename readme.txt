@@ -20,6 +20,7 @@ BƯỚC 1. CHUẨN BỊ
   Kiểm tra bằng lệnh:
       python3.12 --version
   [Windows] dùng:  py -3.12 --version
+            chưa có thì cài nhanh trong PowerShell:  winget install -e --id Python.Python.3.12
 - Cần khoảng 1,5 GB dung lượng trống cho môi trường ảo và kết nối Internet để cài thư viện.
 - Không cần GPU.
 
@@ -142,6 +143,11 @@ BƯỚC 8. XỬ LÝ SỰ CỐ
   Bạn chưa cài Python 3.12, hoặc nó chưa có trong PATH. Trên macOS có thể dùng: brew install python@3.12
 - Lỗi khi "pip install" (ví dụ không build được gói):
   Hãy chắc chắn venv đang dùng Python 3.12 (chạy "python --version"). Python 3.11 trở xuống không cài được.
+- [Windows] "No suitable Python runtime found" khi chạy "py -3.12":
+  Máy chưa có Python 3.12. Chạy "winget install -e --id Python.Python.3.12" rồi làm lại Bước 2.
+  Nếu máy đã có Python 3.13 hoặc 3.14 thì chỉ cần thay số, ví dụ "py -3.13 -m venv .venv".
+- [Windows] "The module '.venv' could not be loaded":
+  Môi trường ảo chưa được tạo. Hãy làm lại Bước 2 cho tới khi có thư mục .venv.
 - [Windows] PowerShell báo "running scripts is disabled on this system" khi chạy activate:
   Dùng Command Prompt (cmd) thay cho PowerShell, hoặc chạy lệnh này trước rồi activate lại:
       Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
